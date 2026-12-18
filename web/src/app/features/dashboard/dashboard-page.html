@@ -58,7 +58,7 @@
         </button>
       </footer>
     } @else if (detail.value(); as d) {
-      <p><button type="button" class="btn btn-link back" (click)="selectedId.set(null)">{{ t('dash.backToList') }}</button></p>
+      <p><button type="button" class="btn btn-link" (click)="selectedId.set(null)">{{ t('dash.backToList') }}</button></p>
       <h2>{{ d.incident.number }} · {{ d.incident.title }}</h2>
       <p class="chips">
         <span class="badge sev-{{ d.incident.severity }}">{{ language.label('severity', d.incident.severity) }}</span>
@@ -130,7 +130,7 @@
         <pre dir="ltr">{{ routerJson() }}</pre>
       </details>
     } @else if (selectedOrganization(); as o) {
-      <p><button type="button" class="btn btn-link back" (click)="selectedId.set(null)">{{ t('dash.backToList') }}</button></p>
+      <p><button type="button" class="btn btn-link" (click)="selectedId.set(null)">{{ t('dash.backToList') }}</button></p>
       <h2>{{ o.name }}</h2>
       <p class="muted">{{ language.label('type', o.type) }} · {{ language.list('gov', o.coverage) }}</p>
       <h3>{{ t('dash.offers') }}</h3>

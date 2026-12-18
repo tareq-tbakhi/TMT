@@ -14,7 +14,7 @@
 .user { color: inherit; }
 .topbar .btn { background: transparent; border-color: var(--color-shell-border); color: var(--color-shell-text); }
 .topbar .btn-primary { background: var(--color-surface); border-color: var(--color-surface); color: var(--color-shell); }
-.topbar .btn-link { border: 0; color: var(--color-shell-muted); }
+.topbar .btn-link { color: var(--color-shell-muted); }
 .layout { display: grid; grid-template-columns: 220px 1fr; min-block-size: calc(100vh - 64px); }
 .sidenav { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4) var(--space-3); background: var(--color-shell); }
 .sidenav a {

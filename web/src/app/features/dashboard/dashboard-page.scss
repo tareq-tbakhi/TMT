@@ -29,5 +29,4 @@
 .sev-Medium { background: var(--tone-warning-bg); color: var(--tone-warning-fg); }
 .sev-Low { background: var(--tone-info-bg); color: var(--tone-info-fg); }
 .json pre { max-block-size: 320px; overflow: auto; font-size: 12px; background: var(--color-bg); padding: var(--space-3); border-radius: var(--radius-control); }
-.back { color: var(--color-primary); }
 @media (max-width: 1000px) { .cop { grid-template-columns: 1fr; } .map-card app-map-view { block-size: 420px; } }
