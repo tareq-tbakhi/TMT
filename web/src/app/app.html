@@ -1,5 +1,12 @@
 <header class="topbar">
-  <a class="brand" routerLink="/">{{ t('app.name') }}</a>
+  <a class="brand" routerLink="/">
+    <img src="brand/medaigency-mark.svg" alt="" width="32" height="32">
+    <span class="brand-name">{{ t('app.name') }}</span>
+  </a>
+  <span class="org">
+    <img src="brand/bzu-logo-placeholder.svg" alt="" width="32" height="32">
+    <span class="org-name">{{ t('shell.university') }}</span>
+  </span>
   <span class="spacer"></span>
   <button type="button" class="btn" (click)="language.toggle()">{{ t('shell.switchLanguage') }}</button>
   @if (user.isAuthenticated()) {

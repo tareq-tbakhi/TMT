@@ -1,20 +1,33 @@
-/* Design tokens taken from the team's mobile screens. TASK 5's design system replaces this block. */
+/* MEDAIGENCY design tokens: calm ops-centre. Navy shell, light working area, red only for alerts and critical states. */
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("./fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url("./fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("./fonts/ibm-plex-sans-arabic-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url("./fonts/ibm-plex-sans-arabic-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
 :root {
-  --color-bg: #f5f6f8;
+  --color-bg: #f1f4f8;
   --color-surface: #ffffff;
-  --color-border: #e5e7eb;
-  --color-text: #111827;
-  --color-text-muted: #6b7280;
-  --color-primary: #2563eb;
+  --color-border: #d6dde6;
+  --color-text: #0e1a2b;
+  --color-text-muted: #4a5a70;
+  --color-primary: #1c4f8f;
   --color-primary-contrast: #ffffff;
-  --color-danger: #dc2626;
-  --color-selected: #1f2937;
+  --color-focus: #2f6fd1;
+  --color-danger: #c62828;
+  --color-selected: #13294b;
+  --color-shell: #0b1a2e;
+  --color-shell-raised: #12243d;
+  --color-shell-active: #163a63;
+  --color-shell-border: #22385a;
+  --color-shell-text: #e6edf5;
+  --color-shell-muted: #a9b8cc;
+  --color-shell-focus: #7fb0ef;
   --tone-critical-bg: #fee2e2;
   --tone-critical-fg: #b91c1c;
   --tone-warning-bg: #fef9c3;
   --tone-warning-fg: #a16207;
-  --tone-info-bg: #dbeafe;
-  --tone-info-fg: #1d4ed8;
+  --tone-info-bg: #e3ecf7;
+  --tone-info-fg: #1c4f8f;
   --tone-success-bg: #dcfce7;
   --tone-success-fg: #15803d;
   --radius-card: 12px;
@@ -25,7 +38,16 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
-  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", Tahoma, sans-serif;
+  /* IBM Plex Sans Arabic carries IBM Plex Sans' Latin, so one family covers both scripts. Self-hosted: the CSP allows fonts from 'self' only. */
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --label-tracking: 0.04em;
+}
+
+/* Letter spacing breaks the joins between Arabic letters. */
+:lang(ar) { --label-tracking: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 * { box-sizing: border-box; }
@@ -35,6 +57,7 @@ body {
   font-family: var(--font-sans);
   font-size: 15px;
   color: var(--color-text);
+  line-height: 1.5;
   background: var(--color-bg);
 }
 
@@ -42,7 +65,7 @@ h1 { font-size: 24px; margin: 0; }
 h2 { font-size: 17px; margin: 0 0 var(--space-3); }
 p { margin: 0; }
 
-:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .page-header { display: flex; align-items: center; gap: var(--space-4); margin-block-end: var(--space-6); }
 .page-header p { color: var(--color-text-muted); margin-block-start: var(--space-1); }
@@ -73,7 +96,7 @@ p { margin: 0; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-contrast); }
 .btn-danger { color: var(--color-danger); }
-.btn-link { border: 0; background: none; padding: 0; min-height: auto; color: var(--color-danger); }
+.btn-link { border: 0; background: none; padding: 0; min-height: auto; color: var(--color-primary); }
 
 .chip {
   display: inline-flex;
@@ -98,7 +121,7 @@ p { margin: 0; }
 .badge-Suspended, .badge-Rejected { background: var(--tone-critical-bg); color: var(--tone-critical-fg); }
 
 .field { display: grid; gap: var(--space-1); margin-block-end: var(--space-4); }
-.field label, .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); }
+.field label, .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: var(--label-tracking); color: var(--color-text-muted); }
 .field input, .field select, .field textarea {
   min-height: 40px;
   padding-inline: var(--space-3);
@@ -117,6 +140,6 @@ p { margin: 0; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-6); }
 dd { margin: 0; }
 dialog { inline-size: min(32rem, 100% - 2 * var(--space-4)); padding: var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-card); }
-dialog::backdrop { background: rgb(17 24 39 / 0.45); }
+dialog::backdrop { background: rgb(11 26 46 / 0.55); }
 dialog h2 { margin-block-start: 0; }
 .stack { display: grid; gap: var(--space-4); }
