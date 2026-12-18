@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\services\Organizations\Medaigency.Organizations.Api\Medaigency.Organizations.Api.csproj" />
     <ProjectReference Include="..\..\services\Incidents\Medaigency.Incidents.Api\Medaigency.Incidents.Api.csproj" />
+    <ProjectReference Include="..\..\services\Identity\Medaigency.Identity.Api\Medaigency.Identity.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

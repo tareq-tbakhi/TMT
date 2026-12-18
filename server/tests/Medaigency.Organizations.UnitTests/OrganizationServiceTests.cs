@@ -101,9 +101,82 @@ public sealed class OrganizationServiceTests
         Assert.Equal(Error.NotFound, (await commands.ReinstateAsync(Guid.NewGuid(), Supervisor, Token)).Error);
     }
 
+    [Fact]
+    public async Task Register_accepts_only_active_lookups_that_fit_the_capability()
+    {
+        var (_, commands, _) = Create();
+        var wrongCategory = Command(null) with { Offerings = [new(Capability.FireAndRescue, "Ambulances", 3, "als-ambulance")] };
+        var unknownUnit = Command(null) with { Offerings = [new(Capability.FireAndRescue, "Engines", 3, "fire-engine", "litres")] };
+        var good = Command(null) with
+        {
+            Offerings = [new(Capability.FireAndRescue, "Engines", 3, "fire-engine", "vehicles"), new(Capability.FireAndRescue, "Rescue", 1, "search-and-rescue", "teams")],
+            FieldWork = new FieldWork(true, ["rescue-team"], 40, 5),
+        };
+
+        Assert.Equal(Error.ValidationCode, (await commands.RegisterAsync(wrongCategory, Registrant, Token)).Error?.Code);
+        Assert.Equal(Error.ValidationCode, (await commands.RegisterAsync(unknownUnit, Registrant, Token)).Error?.Code);
+        var registered = await commands.RegisterAsync(good, Registrant, Token);
+        Assert.Equal(2, registered.Value?.Offerings.Count);
+        Assert.Equal(["rescue-team"], registered.Value?.FieldWork.TeamTypes);
+    }
+
+    [Fact]
+    public async Task Update_keeps_type_and_parent_and_saves_permissions()
+    {
+        var (_, commands, store) = Create();
+        var organization = Registered();
+        store.Items.Add(organization);
+        var edit = Command(Guid.NewGuid()) with
+        {
+            Type = OrganizationType.Ngo,
+            BriefDescription = "Fire, rescue and hazmat for Hebron.",
+            Permissions = new OrganizationPermissions(["incidents"], ["hebron"], DataSensitivity.Confidential, 5),
+        };
+
+        var result = await commands.UpdateAsync(organization.Id, edit, Supervisor, Token);
+
+        Assert.Equal(OrganizationType.Agency, result.Value?.Type);
+        Assert.Null(result.Value?.ParentId);
+        Assert.Equal("Fire, rescue and hazmat for Hebron.", result.Value?.BriefDescription);
+        Assert.Equal(5, result.Value?.Permissions.MaxUsers);
+        Assert.Equal(Supervisor, organization.ChangedBy);
+    }
+
+    [Fact]
+    public async Task Update_with_bad_permissions_saves_nothing()
+    {
+        var (_, commands, store) = Create();
+        var organization = Registered();
+        store.Items.Add(organization);
+
+        var result = await commands.UpdateAsync(organization.Id, Command(null) with { Permissions = new(["everything"], [], DataSensitivity.Public, 5) }, Supervisor, Token);
+
+        Assert.Equal(Error.ValidationCode, result.Error?.Code);
+        Assert.Equal(0, store.Saves);
+    }
+
+    [Fact]
+    public async Task Lookups_need_both_names_and_a_unique_code_and_are_retired_not_deleted()
+    {
+        var lookups = new InMemoryLookups();
+        var service = new ServiceCollection().AddOrganizationsApplication()
+            .AddSingleton<ILookupRepository>(lookups).AddSingleton<IUnitOfWork>(lookups)
+            .AddSingleton<IOrganizationRepository>(new InMemoryOrganizations())
+            .BuildServiceProvider().GetRequiredService<ILookupService>();
+
+        Assert.Equal(Error.ConflictCode, (await service.CreateAsync(new(LookupKind.Skill, "paramedic", "Paramedic", "مسعف", null), Token)).Error?.Code);
+        Assert.Equal(Error.ValidationCode, (await service.CreateAsync(new(LookupKind.Skill, "Bad Code", "X", "س", null), Token)).Error?.Code);
+        Assert.Equal(Error.ValidationCode, (await service.CreateAsync(new(LookupKind.ServiceKind, "drone", "Drone", "طائرة", null), Token)).Error?.Code);
+        var created = await service.CreateAsync(new(LookupKind.Skill, "translator", "Translator", "ترجمة", null), Token);
+        var retired = await service.UpdateAsync(created.Value!.Id, new("Translator", "ترجمة", IsActive: false), Token);
+
+        Assert.False(retired.Value?.IsActive);
+        Assert.DoesNotContain(await service.ListAsync(includeInactive: false, Token), l => l.Code == "translator");
+    }
+
     private static RegisterOrganizationCommand Command(Guid? parentId) =>
         new("Civil Defence", OrganizationType.Agency, parentId, [Capability.FireAndRescue], ["hebron"],
-            "Rana Saleh", "+970 59 123 4567", "focal@example.org", null);
+            "Rana Saleh", "+970 59 123 4567", "focal@example.org", null, BriefDescription: "Fire and rescue for Hebron.");
 
     private static (IOrganizationService Queries, IOrganizationCommands Commands, InMemoryOrganizations Store) Create()
     {
@@ -112,8 +185,35 @@ public sealed class OrganizationServiceTests
             .AddOrganizationsApplication()
             .AddSingleton<IOrganizationRepository>(store)
             .AddSingleton<IUnitOfWork>(store)
+            .AddSingleton<ILookupRepository>(new InMemoryLookups())
             .BuildServiceProvider();
         return (provider.GetRequiredService<IOrganizationService>(), provider.GetRequiredService<IOrganizationCommands>(), store);
+    }
+
+    private sealed class InMemoryLookups : ILookupRepository, IUnitOfWork
+    {
+        private readonly List<Lookup> _items =
+        [
+            Lookup.Create(LookupKind.ServiceKind, "fire-engine", "Fire engine", "سيارة إطفاء", Capability.FireAndRescue).Value!,
+            Lookup.Create(LookupKind.ServiceKind, "search-and-rescue", "Search and rescue", "بحث وإنقاذ", Capability.FireAndRescue).Value!,
+            Lookup.Create(LookupKind.ServiceKind, "als-ambulance", "ALS ambulance", "إسعاف متقدم", Capability.AmbulanceTransport).Value!,
+            Lookup.Create(LookupKind.CapacityUnit, "vehicles", "Vehicles", "مركبات", null).Value!,
+            Lookup.Create(LookupKind.CapacityUnit, "teams", "Teams", "فرق", null).Value!,
+            Lookup.Create(LookupKind.TeamType, "rescue-team", "Rescue team", "فريق إنقاذ", null).Value!,
+            Lookup.Create(LookupKind.Skill, "paramedic", "Paramedic", "مسعف", null).Value!,
+        ];
+
+        public Task<Lookup?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(_items.FirstOrDefault(l => l.Id == id));
+
+        public Task<IReadOnlyList<Lookup>> ListAsync(bool includeInactive, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Lookup>>([.. _items.Where(l => includeInactive || l.IsActive)]);
+
+        public Task<bool> ExistsAsync(LookupKind kind, string code, CancellationToken cancellationToken) =>
+            Task.FromResult(_items.Any(l => l.Kind == kind && l.Code == code));
+
+        public void Add(Lookup entity) => _items.Add(entity);
+
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken) => Task.FromResult(1);
     }
 
     private sealed class InMemoryOrganizations : IOrganizationRepository, IUnitOfWork

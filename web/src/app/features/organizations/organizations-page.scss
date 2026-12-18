@@ -10,3 +10,7 @@
 .node:hover, .node.active { background: var(--color-bg); }
 .node .badge { margin-inline-start: auto; }
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.name-ar { margin: -0.4rem 0 0.4rem; color: var(--t-ink-muted); }
+.brief { margin: 0 0 var(--space-3); font-weight: 550; }
+.prewrap { white-space: pre-line; }
+.row-actions.start { justify-content: flex-start; margin-block: var(--space-3); }

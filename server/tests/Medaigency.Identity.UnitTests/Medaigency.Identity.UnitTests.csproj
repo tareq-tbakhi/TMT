@@ -7,7 +7,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\services\Identity\Medaigency.Identity.Application\Medaigency.Identity.Application.csproj" />
+    <ProjectReference Include="..\..\services\Identity\Medaigency.Identity.Infrastructure\Medaigency.Identity.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

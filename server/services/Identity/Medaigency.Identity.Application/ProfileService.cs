@@ -5,9 +5,7 @@ internal sealed class ProfileService(ICurrentUser currentUser, IUserProfileRepos
     public async Task<MyProfileDto> GetMyProfileAsync(CancellationToken cancellationToken)
     {
         var profile = await profiles.GetBySubjectAsync(currentUser.Subject, cancellationToken);
-        var organizationName = profile is null
-            ? null
-            : await organizations.GetOrganizationNameAsync(profile.OrganizationId, cancellationToken);
-        return new MyProfileDto(currentUser.Subject, currentUser.Roles, profile?.OrganizationId, organizationName);
+        var organization = profile is null ? null : await organizations.GetAsync(profile.OrganizationId, cancellationToken);
+        return new MyProfileDto(currentUser.Subject, currentUser.Roles, profile?.OrganizationId, organization?.Name);
     }
 }

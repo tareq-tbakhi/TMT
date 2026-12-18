@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         return services
             .AddScoped<IOrganizationService, OrganizationService>()
-            .AddScoped<IOrganizationCommands, OrganizationCommands>();
+            .AddScoped<IOrganizationCommands, OrganizationCommands>()
+            .AddScoped<ILookupService, LookupService>();
     }
 }

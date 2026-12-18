@@ -19,26 +19,29 @@ public sealed record OrganizationDto(
     IReadOnlyList<Offering> Offerings,
     DateTimeOffset RegisteredAt,
     DateTimeOffset? DecidedAt,
-    string? StatusReason);
+    string? StatusReason,
+    string? NameAr,
+    string BriefDescription,
+    string? Description,
+    OperatingHours Hours,
+    string? Activation,
+    int? ResponseMinutes,
+    IReadOnlyList<string> Languages,
+    Contact? AdminContact,
+    Contact? EscalationContact,
+    IReadOnlyList<Site> Sites,
+    FieldWork FieldWork,
+    OrganizationPermissions Permissions,
+    DateTimeOffset? ChangedAt);
 
 internal static class OrganizationMapping
 {
-    public static OrganizationDto ToDto(this Organization organization) => new(
-        organization.Id,
-        organization.Name,
-        organization.Type,
-        organization.ParentId,
-        organization.Status,
-        organization.Capabilities,
-        organization.Coverage,
-        organization.ContactName,
-        organization.ContactPhone,
-        organization.ContactEmail,
-        organization.RegistrationNumber,
-        organization.Latitude,
-        organization.Longitude,
-        organization.Offerings,
-        organization.RegisteredAt,
-        organization.DecidedAt,
-        organization.StatusReason);
+    public static OrganizationDto ToDto(this Organization o) => new(
+        o.Id, o.Name, o.Type, o.ParentId, o.Status, o.Capabilities, o.Coverage, o.ContactName, o.ContactPhone, o.ContactEmail,
+        o.RegistrationNumber, o.Latitude, o.Longitude, o.Offerings, o.RegisteredAt, o.DecidedAt, o.StatusReason,
+        o.NameAr, o.BriefDescription, o.Description, o.Hours, o.Activation, o.ResponseMinutes, o.Languages,
+        o.AdminContact, o.EscalationContact, o.Sites,
+        new FieldWork(o.WorksInField, o.FieldTeamTypes, o.FieldStaff, o.MobileUnits),
+        new OrganizationPermissions(o.PermittedModules, o.PermittedRegions, o.Sensitivity, o.MaxUsers, o.PartnerAccountDays),
+        o.ChangedAt);
 }

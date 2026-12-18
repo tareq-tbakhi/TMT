@@ -4,12 +4,13 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { CurrentUser } from '../../core/auth/current-user';
-import { Roles, organizationManagers } from '../../core/auth/roles';
+import { Roles, organizationManagers, userViewers } from '../../core/auth/roles';
 import { Language } from '../../core/i18n/language';
 import { ReasonDialog } from '../../shared/reason-dialog';
 import { IncidentsApi } from '../incidents/incidents.api';
 import { OrganizationDecisions } from './organization-decisions';
 import { OrganizationsApi } from './organizations.api';
+import { LookupsApi } from './lookups.api';
 import { buildTree } from './organization-tree';
 
 @Component({
@@ -28,6 +29,8 @@ export class OrganizationsPage {
   protected readonly decisions = inject(OrganizationDecisions);
 
   private readonly incidentsApi = inject(IncidentsApi);
+  private readonly lookupsApi = inject(LookupsApi);
+  private readonly lookups = rxResource({ stream: () => this.lookupsApi.list() });
   protected readonly organizations = rxResource({ stream: () => this.api.list() });
   protected readonly tree = computed(() => buildTree(this.organizations.value() ?? []));
   protected readonly selectedId = signal<string | null>(null);
@@ -43,6 +46,13 @@ export class OrganizationsPage {
   });
   protected readonly canManage = computed(() => this.user.hasAnyRole(organizationManagers));
   protected readonly canDecide = computed(() => this.user.hasAnyRole([Roles.eocSupervisor]));
+  protected readonly canSeeUsers = computed(() => this.user.hasAnyRole(userViewers));
+
+  /** A lookup code's name in the current language; the code itself if the lookup is unknown here. */
+  protected lookupName(code: string | null): string {
+    const lookup = code ? (this.lookups.hasValue() ? this.lookups.value() : []).find((l) => l.code === code) : undefined;
+    return lookup ? this.language.pick(lookup) : (code ?? '');
+  }
 
   private readonly suspendDialog = viewChild.required(ReasonDialog);
 

@@ -5,7 +5,9 @@ import { ar, en, TranslationKey } from './translations';
 export type LanguageCode = 'en' | 'ar';
 
 /** Groups of translated values, such as `type.Ministry` or `gov.nablus`. */
-export type LabelGroup = 'type' | 'status' | 'capability' | 'gov' | 'severity' | 'incidentStatus';
+export type LabelGroup =
+  | 'type' | 'status' | 'capability' | 'gov' | 'severity' | 'incidentStatus' | 'role'
+  | 'lookupKind' | 'hours' | 'module' | 'sensitivity' | 'lang';
 
 const storageKey = 'medaigency.language';
 
@@ -35,7 +37,10 @@ export class Language {
   readonly t = (key: TranslationKey): string => (this.current() === 'ar' ? ar : en)[key];
 
   /** One translated value: `label('gov', 'nablus')`. */
-  readonly label = (group: LabelGroup, value: string): string => this.t(`${group}.${value}` as TranslationKey);
+  readonly label = (group: LabelGroup, value: string): string => this.t(`${group}.${value}` as TranslationKey) ?? value;
+
+  /** A record kept in both languages, such as a lookup: its name in the current language. */
+  readonly pick = (item: { nameEn: string; nameAr: string }): string => (this.current() === 'ar' ? item.nameAr : item.nameEn);
 
   /** Several translated values as one line, with the comma of the current language. */
   readonly list = (group: LabelGroup, values: Iterable<string>): string =>

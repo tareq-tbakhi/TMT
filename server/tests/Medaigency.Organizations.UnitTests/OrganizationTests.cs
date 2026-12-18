@@ -114,6 +114,61 @@ public sealed class OrganizationTests
     }
 
     [Fact]
+    public void Register_needs_a_brief_description_and_sets_default_permissions()
+    {
+        Assert.Equal(Error.ValidationCode, Organization.Register(Profile() with { BriefDescription = " " }, null, Registrant, Now).Error?.Code);
+
+        var organization = Registered();
+        Assert.Equal(["incidents", "map"], organization.PermittedModules);
+        Assert.Equal(["hebron"], organization.PermittedRegions);
+        Assert.Equal(25, organization.MaxUsers);
+    }
+
+    [Theory]
+    [InlineData("site-outside")]
+    [InlineData("contact-email")]
+    [InlineData("language")]
+    [InlineData("response")]
+    [InlineData("duplicate-kind")]
+    [InlineData("bad-code")]
+    public void Register_rejects_an_invalid_profile_part(string part)
+    {
+        var profile = part switch
+        {
+            "site-outside" => Profile() with { Sites = [new Site("Station", 40.0, 35.2)] },
+            "contact-email" => Profile() with { AdminContact = new Contact("Lina", "+970 59 111 1111", "lina​@example.org") },
+            "language" => Profile() with { Languages = ["xx"] },
+            "response" => Profile() with { ResponseMinutes = 5000 },
+            "duplicate-kind" => Profile() with { Offerings = [new(Capability.FireAndRescue, "A", 1, "fire-engine"), new(Capability.FireAndRescue, "B", 2, "fire-engine")] },
+            _ => Profile() with { FieldWork = new FieldWork(true, ["Rescue Team"]) },
+        };
+
+        Assert.Equal(Error.ValidationCode, Organization.Register(profile, null, Registrant, Now).Error?.Code);
+    }
+
+    [Fact]
+    public void Field_details_are_dropped_when_the_organisation_does_not_work_in_the_field()
+    {
+        var organization = Organization.Register(Profile() with { FieldWork = new FieldWork(false, ["rescue-team"], 40, 5) }, null, Registrant, Now).Value!;
+
+        Assert.False(organization.WorksInField);
+        Assert.Empty(organization.FieldTeamTypes);
+        Assert.Null(organization.FieldStaff);
+    }
+
+    [Fact]
+    public void A_failed_update_changes_nothing()
+    {
+        var organization = Registered();
+
+        var result = organization.UpdateProfile(Profile("New name") with { ContactEmail = "bad" }, Supervisor, Now);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Civil Defence", organization.Name);
+        Assert.Null(organization.ChangedBy);
+    }
+
+    [Fact]
     public void Suspend_a_pending_organisation_is_a_conflict() =>
         Assert.Equal(Error.ConflictCode, Registered().Suspend("Reason", Supervisor, Now).Error?.Code);
 }

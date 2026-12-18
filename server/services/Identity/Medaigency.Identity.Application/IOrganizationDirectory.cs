@@ -1,7 +1,20 @@
 namespace Medaigency.Identity.Application;
 
+/// <summary>An organisation as Identity needs it: type and capabilities for role templates, status, and its place in the tree.</summary>
+public sealed record OrganizationInfo(
+    Guid Id, string Name, string Type, string Status, IReadOnlyList<Guid> AncestorIds, IReadOnlyList<string> Capabilities, bool ChainApproved,
+    int MaxUsers = 0)
+{
+    /// <summary>Approved, and so is every organisation above it: a suspended parent freezes its units.</summary>
+    public bool IsApproved => ChainApproved && Status == "Approved";
+
+    /// <summary>True when this organisation is <paramref name="organizationId"/> or sits below it.</summary>
+    public bool IsWithin(Guid organizationId) => Id == organizationId || AncestorIds.Contains(organizationId);
+}
+
 /// <summary>Port to the Organizations service. Implemented over gRPC in Infrastructure.</summary>
 public interface IOrganizationDirectory
 {
-    Task<string?> GetOrganizationNameAsync(Guid organizationId, CancellationToken cancellationToken);
+    /// <summary>Null when the organisation does not exist or the directory cannot answer.</summary>
+    Task<OrganizationInfo?> GetAsync(Guid organizationId, CancellationToken cancellationToken);
 }

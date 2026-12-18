@@ -19,6 +19,22 @@ public static class DependencyInjection
         services.AddScoped<IUserProfileRepository, UserProfileRepository>();
         services.AddScoped<IOrganizationDirectory, GrpcOrganizationDirectory>();
         services.AddForwardingGrpcClient<OrganizationDirectory.OrganizationDirectoryClient>(configuration, "Services:Organizations:Grpc");
+
+        var keycloak = configuration.GetSection(KeycloakAdminOptions.Section);
+        services.Configure<KeycloakAdminOptions>(keycloak);
+        var baseUrl = keycloak.GetValue<Uri>(nameof(KeycloakAdminOptions.BaseUrl))
+            ?? throw new InvalidOperationException($"{KeycloakAdminOptions.Section}:BaseUrl is missing.");
+        if (baseUrl.Scheme != Uri.UriSchemeHttps
+            && !ForwardingGrpcClient.AllowsTokenOverHttp(baseUrl, configuration.GetValue<bool>(ForwardingGrpcClient.AllowPrivateNamesKey)))
+        {
+            throw new InvalidOperationException($"{KeycloakAdminOptions.Section}:BaseUrl must use https: the client secret and admin tokens go over it.");
+        }
+
+        services.AddHttpClient<IIdentityProvider, KeycloakIdentityProvider>(client =>
+        {
+            client.BaseAddress = new Uri(baseUrl.AbsoluteUri.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
         return services;
     }
 

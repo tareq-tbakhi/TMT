@@ -8,6 +8,7 @@ import { Decision, Organization, OrganizationStatus, RegisterOrganization } from
 export abstract class OrganizationsApi {
   abstract list(status?: OrganizationStatus): Observable<Organization[]>;
   abstract register(command: RegisterOrganization): Observable<Organization>;
+  abstract update(id: string, command: RegisterOrganization): Observable<Organization>;
   abstract decide(id: string, decision: Decision, reason: string | null): Observable<void>;
 }
 
@@ -22,6 +23,10 @@ export class HttpOrganizationsApi extends OrganizationsApi {
 
   register(command: RegisterOrganization): Observable<Organization> {
     return this.http.post<Organization>(this.url, command);
+  }
+
+  update(id: string, command: RegisterOrganization): Observable<Organization> {
+    return this.http.put<Organization>(`${this.url}/${encodeURIComponent(id)}`, command);
   }
 
   decide(id: string, decision: Decision, reason: string | null): Observable<void> {

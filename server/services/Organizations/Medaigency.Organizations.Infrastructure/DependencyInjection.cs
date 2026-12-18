@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddDbContextPool<OrganizationsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<OrganizationsDbContext>());
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<ILookupRepository, LookupRepository>();
         return services;
     }
 }

@@ -77,11 +77,12 @@ export interface RouterOutput {
   }[];
 }
 
+/** Marker colours: the TMT console's severity scale (light theme of tmt-theme.css). Leaflet needs literal colours. */
 export const severityTones: Record<Severity, string> = {
-  Critical: '#b91c1c',
-  High: '#ea580c',
-  Medium: '#ca8a04',
-  Low: '#2563eb',
+  Critical: '#c11f2f',
+  High: '#b03a06',
+  Medium: '#855c00',
+  Low: '#1d4ed8',
 };
 
 /** Reads the stored router output; an empty or broken value gives an empty result rather than an error. */

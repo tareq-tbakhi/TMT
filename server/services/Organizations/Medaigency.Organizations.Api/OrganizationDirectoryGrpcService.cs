@@ -16,16 +16,40 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
         }
 
         var result = await organizations.GetAsync(id, context.CancellationToken);
-        return result.IsSuccess
-            ? new OrganizationReply
-            {
-                Id = result.Value.Id.ToString(),
-                Name = result.Value.Name,
-                Status = result.Value.Status.ToString(),
-                ParentId = result.Value.ParentId?.ToString() ?? string.Empty,
-            }
-            : throw new RpcException(new Status(StatusCode.NotFound, "Organization not found."));
+        if (!result.IsSuccess)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Organization not found."));
+        }
+
+        var reply = new OrganizationReply
+        {
+            Id = result.Value.Id.ToString(),
+            Name = result.Value.Name,
+            Status = result.Value.Status.ToString(),
+            Type = result.Value.Type.ToString(),
+            MaxUsers = result.Value.Permissions.MaxUsers,
+            ParentId = result.Value.ParentId?.ToString() ?? string.Empty,
+        };
+        reply.Capabilities.AddRange(result.Value.Capabilities.Select(capability => capability.ToString()));
+
+        // A suspended parent takes its units' admins out of play, so the whole chain must be approved.
+        var chainApproved = result.Value.Status == OrganizationStatus.Approved;
+
+        // The tree is a few levels deep; the guard stops a corrupt cycle, which then counts as not approved.
+        var parent = result.Value.ParentId;
+        for (; parent is { } parentId && reply.AncestorIds.Count < MaxDepth;)
+        {
+            reply.AncestorIds.Add(parentId.ToString());
+            var parentResult = await organizations.GetAsync(parentId, context.CancellationToken);
+            chainApproved &= parentResult.IsSuccess && parentResult.Value.Status == OrganizationStatus.Approved;
+            parent = parentResult.IsSuccess ? parentResult.Value.ParentId : null;
+        }
+
+        reply.ChainApproved = chainApproved && parent is null;
+        return reply;
     }
+
+    private const int MaxDepth = 16;
 
     public override async Task<ApprovedOrganizations> ListApproved(ListApprovedRequest request, ServerCallContext context)
     {
@@ -48,12 +72,13 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
                 profile.Longitude = longitude;
             }
 
-            foreach (var offering in organization.Offerings)
+            // The router reads one offering per capability: several kinds of one capability are joined and their capacities added.
+            foreach (var group in organization.Offerings.GroupBy(o => o.Capability))
             {
-                var item = new ResponderOffering { Capability = offering.Capability.ToString(), Description = offering.Description };
-                if (offering.Capacity is { } capacity)
+                var item = new ResponderOffering { Capability = group.Key.ToString(), Description = string.Join("; ", group.Select(o => o.Description)) };
+                if (group.Any(o => o.Capacity is not null))
                 {
-                    item.Capacity = capacity;
+                    item.Capacity = (int)Math.Min(int.MaxValue, group.Sum(o => (long)(o.Capacity ?? 0)));
                 }
 
                 profile.Offerings.Add(item);

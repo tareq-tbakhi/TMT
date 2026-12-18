@@ -1,25 +1,7 @@
 import { Organization } from './organization.models';
 import { buildTree } from './organization-tree';
 
-const organization = (id: string, parentId: string | null): Organization => ({
-  id,
-  name: id,
-  type: 'Ministry',
-  parentId,
-  status: 'Approved',
-  capabilities: [],
-  coverage: ['nablus'],
-  contactName: 'Focal point',
-  contactPhone: '+970 59 123 4567',
-  contactEmail: 'focal@example.org',
-  registrationNumber: null,
-  latitude: null,
-  longitude: null,
-  offerings: [],
-  registeredAt: '2026-12-18T00:00:00Z',
-  decidedAt: null,
-  statusReason: null,
-});
+const organization = (id: string, parentId: string | null) => ({ id, name: id, type: 'Ministry', parentId, status: 'Approved' }) as Organization;
 
 describe('buildTree', () => {
   it('nests children under their parent', () => {

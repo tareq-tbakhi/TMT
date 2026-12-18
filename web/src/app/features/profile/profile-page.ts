@@ -12,7 +12,7 @@ import { ProfileApi } from './profile.api';
         <p class="label">{{ t('profile.roles') }}</p>
         <p class="chips">
           @for (role of me.roles; track role) {
-            <span class="badge badge-Approved">{{ role }}</span>
+            <span class="badge badge-Approved">{{ language.label('role', role) }}</span>
           }
         </p>
         <p class="label">{{ t('profile.organization') }}</p>
@@ -28,6 +28,7 @@ import { ProfileApi } from './profile.api';
 })
 export class ProfilePage {
   private readonly api = inject(ProfileApi);
-  protected readonly t = inject(Language).t;
+  protected readonly language = inject(Language);
+  protected readonly t = this.language.t;
   protected readonly profile = rxResource({ stream: () => this.api.me() });
 }

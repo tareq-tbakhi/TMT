@@ -1,4 +1,7 @@
 namespace Medaigency.Organizations.Domain;
 
-/// <summary>What an organisation offers for one of its capabilities, such as "ICU beds" with a capacity of 12.</summary>
-public sealed record Offering(Capability Capability, string Description, int? Capacity);
+/// <summary>
+/// One service an organisation offers within a capability, such as "ICU beds" (kind icu-beds) with a capacity of 12 beds.
+/// Kind and Unit are lookup codes.
+/// </summary>
+public sealed record Offering(Capability Capability, string Description, int? Capacity, string? Kind = null, string? Unit = null);

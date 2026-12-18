@@ -10,7 +10,7 @@ public sealed class ProfileServiceTests
     public async Task A_user_without_a_profile_gets_roles_but_no_organisation()
     {
         var directory = new FakeDirectory();
-        var service = Create(profile: null, directory);
+        var service = Create(new FakeProfiles(), directory);
 
         var profile = await service.GetMyProfileAsync(TestContext.Current.CancellationToken);
 
@@ -23,43 +23,23 @@ public sealed class ProfileServiceTests
     public async Task A_linked_user_gets_the_organisation_name_from_the_directory()
     {
         var organizationId = Guid.NewGuid();
-        var service = Create(new UserProfile("user-1", organizationId), new FakeDirectory("Civil Defence"));
+        var profiles = new FakeProfiles();
+        profiles.Add(UserProfile.Create("user-1", organizationId, "a@b.ps", "A", "B", "crisis-coordinator", "admin", DateTimeOffset.UnixEpoch));
+        var directory = new FakeDirectory();
+        directory.Items[organizationId] = new OrganizationInfo(organizationId, "Civil Defence", "Agency", "Approved", [], [], true);
 
-        var profile = await service.GetMyProfileAsync(TestContext.Current.CancellationToken);
+        var profile = await Create(profiles, directory).GetMyProfileAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(organizationId, profile.OrganizationId);
         Assert.Equal("Civil Defence", profile.OrganizationName);
     }
 
-    private static IProfileService Create(UserProfile? profile, FakeDirectory directory) =>
+    private static IProfileService Create(FakeProfiles profiles, FakeDirectory directory) =>
         new ServiceCollection()
             .AddIdentityApplication()
-            .AddSingleton<ICurrentUser>(new FakeUser())
-            .AddSingleton<IUserProfileRepository>(new FakeProfiles(profile))
+            .AddSingleton<ICurrentUser>(new FakeUser("user-1", "crisis-coordinator"))
+            .AddSingleton<IUserProfileRepository>(profiles)
             .AddSingleton<IOrganizationDirectory>(directory)
             .BuildServiceProvider()
             .GetRequiredService<IProfileService>();
-
-    private sealed class FakeUser : ICurrentUser
-    {
-        public string Subject => "user-1";
-
-        public IReadOnlyCollection<string> Roles => ["crisis-coordinator"];
-    }
-
-    private sealed class FakeProfiles(UserProfile? profile) : IUserProfileRepository
-    {
-        public Task<UserProfile?> GetBySubjectAsync(string subject, CancellationToken cancellationToken) => Task.FromResult(profile);
-    }
-
-    private sealed class FakeDirectory(string? name = null) : IOrganizationDirectory
-    {
-        public int Calls { get; private set; }
-
-        public Task<string?> GetOrganizationNameAsync(Guid organizationId, CancellationToken cancellationToken)
-        {
-            Calls++;
-            return Task.FromResult(name);
-        }
-    }
 }

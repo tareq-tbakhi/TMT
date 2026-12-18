@@ -20,6 +20,15 @@ message OrganizationReply {
   string name = 2;
   string status = 3;
   string parent_id = 4;
+  string type = 5;
+  // From the parent up to the root: lets callers check "is this inside my organisation".
+  repeated string ancestor_ids = 6;
+  // Capability names, such as FireAndRescue: which operational roles the organisation may give.
+  repeated string capabilities = 7;
+  // True only when this organisation and every organisation above it are approved.
+  bool chain_approved = 8;
+  // How many user accounts BZU allows the organisation.
+  int32 max_users = 9;
 }
 
 message ListApprovedRequest {

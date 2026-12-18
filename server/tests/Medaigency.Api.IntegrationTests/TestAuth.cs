@@ -42,6 +42,9 @@ internal sealed class ServiceHost<TEntry>(Action<IServiceCollection> replace) : 
         builder.UseSetting("ConnectionStrings:Organizations", "Host=unused;Database=unused");
         builder.UseSetting("ConnectionStrings:Incidents", "Host=unused;Database=unused");
         builder.UseSetting("Services:Routing:Grpc", "http://localhost:1");
+        builder.UseSetting("ConnectionStrings:Identity", "Host=unused;Database=unused");
+        builder.UseSetting("Services:Organizations:Grpc", "http://localhost:1");
+        builder.UseSetting("KeycloakAdmin:BaseUrl", "http://localhost:1");
         builder.ConfigureTestServices(services =>
         {
             services.AddAuthentication(options =>

@@ -35,10 +35,10 @@ public static class ForwardingGrpcClient
     }
 
     /// <summary>
-    /// Tokens go over plain HTTP only to this machine or, when allowed, to a single-label DNS name on the compose network.
+    /// Tokens and secrets go over plain HTTP only to this machine or, when allowed, to a single-label DNS name on the compose network.
     /// IP literals and dotted names never qualify; everything else must use https.
     /// </summary>
-    internal static bool AllowsTokenOverHttp(Uri address, bool allowPrivateNames) =>
+    public static bool AllowsTokenOverHttp(Uri address, bool allowPrivateNames) =>
         address.IsLoopback
         || (allowPrivateNames && address.Scheme == Uri.UriSchemeHttp && address.HostNameType == UriHostNameType.Dns && !address.Host.Contains('.'));
 }

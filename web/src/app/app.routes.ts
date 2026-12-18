@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { autoLoginPartialRoutesGuard } from 'angular-auth-oidc-client';
-import { Roles, organizationManagers, staffRoles } from './core/auth/roles';
+import { Roles, lookupKeepers, organizationManagers, staffRoles, userViewers } from './core/auth/roles';
 import { roleGuard } from './core/auth/role.guard';
 
 const staff = [autoLoginPartialRoutesGuard, roleGuard(staffRoles)];
@@ -23,6 +23,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/organizations/register-organization-page').then((m) => m.RegisterOrganizationPage),
   },
   {
+    path: 'organizations/:id/edit',
+    canActivate: [autoLoginPartialRoutesGuard, roleGuard(organizationManagers)],
+    loadComponent: () => import('./features/organizations/register-organization-page').then((m) => m.RegisterOrganizationPage),
+  },
+  {
+    path: 'lookups',
+    canActivate: [autoLoginPartialRoutesGuard, roleGuard(lookupKeepers)],
+    loadComponent: () => import('./features/lookups/lookups-page').then((m) => m.LookupsPage),
+  },
+  {
     path: 'approvals',
     canActivate: [autoLoginPartialRoutesGuard, roleGuard([Roles.eocSupervisor])],
     loadComponent: () => import('./features/organizations/approvals-page').then((m) => m.ApprovalsPage),
@@ -34,9 +44,8 @@ export const routes: Routes = [
   },
   {
     path: 'users',
-    canActivate: staff,
-    data: { message: 'common.comingSoon' },
-    loadComponent: () => import('./features/message-page').then((m) => m.MessagePage),
+    canActivate: [autoLoginPartialRoutesGuard, roleGuard(userViewers)],
+    loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
   },
   { path: 'incidents', redirectTo: 'dashboard' },
   {

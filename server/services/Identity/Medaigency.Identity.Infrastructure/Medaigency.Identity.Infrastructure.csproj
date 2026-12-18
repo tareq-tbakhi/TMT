@@ -15,4 +15,7 @@
   <ItemGroup>
     <Protobuf Include="..\..\..\protos\organizations\organizations.proto" GrpcServices="Client" Access="Internal" Link="Protos\organizations.proto" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Medaigency.Identity.UnitTests" />
+  </ItemGroup>
 </Project>

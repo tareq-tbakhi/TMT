@@ -15,7 +15,8 @@ import { OrganizationsApi } from '../organizations/organizations.api';
 
 type Panel = 'list' | 'report';
 
-const organizationTone = '#334155';
+/** The console's slate for what is not an incident (--t-sev-undetermined). */
+const organizationTone = '#4b5a72';
 
 /** Common operating picture: organisations and incidents on a street map, reporting, the router's proposals and the coordinator's decisions. */
 @Component({

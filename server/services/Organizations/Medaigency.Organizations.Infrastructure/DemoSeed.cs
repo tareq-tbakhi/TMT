@@ -43,7 +43,8 @@ public static class DemoSeed
             var parent = item.Parent is null ? null : byKey[item.Parent];
             var profile = new OrganizationProfile(
                 item.Name, item.Type, item.Capabilities, item.Coverage, item.ContactName, item.ContactPhone, item.ContactEmail,
-                item.RegistrationNumber, new GeoPoint(item.Latitude, item.Longitude), item.Offerings);
+                item.RegistrationNumber, new GeoPoint(item.Latitude, item.Longitude), item.Offerings, item.BriefDescription,
+                NameAr: item.NameAr, Hours: item.Hours, Activation: item.Activation, Languages: ["ar", "en"], FieldWork: item.FieldWork);
             var organization = Organization.Register(profile, parent, SeedActor, DateTimeOffset.UtcNow);
             if (!organization.IsSuccess || !organization.Value.Approve(parent, ApprovalActor, DateTimeOffset.UtcNow).IsSuccess)
             {
@@ -63,5 +64,6 @@ public static class DemoSeed
     private sealed record SeedOrganization(
         string Key, string? Parent, string Name, OrganizationType Type, double Latitude, double Longitude,
         Capability[] Capabilities, string[] Coverage, Offering[] Offerings,
-        string ContactName, string ContactPhone, string ContactEmail, string? RegistrationNumber);
+        string ContactName, string ContactPhone, string ContactEmail, string? RegistrationNumber,
+        string BriefDescription, string? NameAr, OperatingHours Hours, string? Activation, FieldWork? FieldWork);
 }

@@ -1,28 +1,33 @@
 <header class="topbar">
-  <a class="brand" routerLink="/">{{ t('app.name') }}</a>
-  <span class="spacer"></span>
-  <button type="button" class="btn" (click)="language.toggle()">{{ t('shell.switchLanguage') }}</button>
-  @if (user.isAuthenticated()) {
-    <a class="user" routerLink="/profile">{{ user.name() }}</a>
-    <button type="button" class="btn btn-link" (click)="user.logout()">{{ t('shell.logout') }}</button>
-  } @else {
-    <button type="button" class="btn btn-primary" (click)="user.login()">{{ t('shell.login') }}</button>
-  }
+  <div class="container row">
+    <a class="brand" routerLink="/"><span class="logo" aria-hidden="true">M</span>{{ t('app.name') }}</a>
+    @if (user.isAuthenticated()) {
+      <nav class="nav" [attr.aria-label]="t('shell.navigation')">
+        <a routerLink="/dashboard" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.dashboard') }}</a>
+        <a routerLink="/organizations" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.organizations') }}</a>
+        @if (canApprove()) {
+          <a routerLink="/approvals" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.approvals') }}</a>
+        }
+        @if (canSeeUsers()) {
+          <a routerLink="/users" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.users') }}</a>
+        }
+        @if (canKeepLookups()) {
+          <a routerLink="/lookups" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.lookups') }}</a>
+        }
+      </nav>
+    }
+    <div class="actions">
+      <button type="button" class="btn" (click)="language.toggle()">{{ t('shell.switchLanguage') }}</button>
+      @if (user.isAuthenticated()) {
+        <a class="user" routerLink="/profile" routerLinkActive ariaCurrentWhenActive="page">{{ user.name() }}</a>
+        <button type="button" class="btn btn-link" (click)="user.logout()">{{ t('shell.logout') }}</button>
+      } @else {
+        <button type="button" class="btn btn-primary" (click)="user.login()">{{ t('shell.login') }}</button>
+      }
+    </div>
+  </div>
 </header>
 
-<div class="layout">
-  @if (user.isAuthenticated()) {
-    <nav class="sidenav" [attr.aria-label]="t('shell.navigation')">
-      <a routerLink="/dashboard" routerLinkActive="active">{{ t('nav.dashboard') }}</a>
-      <a routerLink="/organizations" routerLinkActive="active">{{ t('nav.organizations') }}</a>
-      @if (canApprove()) {
-        <a routerLink="/approvals" routerLinkActive="active">{{ t('nav.approvals') }}</a>
-      }
-      <a routerLink="/users" routerLinkActive="active">{{ t('nav.users') }}</a>
-      <a routerLink="/profile" routerLinkActive="active">{{ t('nav.profile') }}</a>
-    </nav>
-  }
-  <main class="content">
-    <router-outlet />
-  </main>
-</div>
+<main class="container content">
+  <router-outlet />
+</main>

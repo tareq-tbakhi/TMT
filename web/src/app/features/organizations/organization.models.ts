@@ -28,44 +28,93 @@ export function applyDecision(organization: Organization, decision: Decision, re
   return { ...organization, status: decisionResults[decision], statusReason: reason, decidedAt: new Date().toISOString() };
 }
 
-export interface Organization {
-  id: string;
+export const operatingHours = ['Always', 'OfficeHours', 'OnCall'] as const;
+export const languages = ['ar', 'en'] as const;
+export const modules = ['incidents', 'map', 'tasks', 'reports'] as const;
+export const sensitivities = ['Public', 'Restricted', 'Confidential'] as const;
+
+export type OperatingHours = (typeof operatingHours)[number];
+export type DataSensitivity = (typeof sensitivities)[number];
+
+/** A person the platform can reach at the organisation. */
+export interface Contact {
   name: string;
+  phone: string;
+  email: string;
+}
+
+/** A branch, station or depot, on the map. */
+export interface Site {
+  name: string;
+  latitude: number;
+  longitude: number;
+  hours: string | null;
+}
+
+/** Whether and how the organisation works in the field; team types are lookup codes. */
+export interface FieldWork {
+  inField: boolean;
+  teamTypes: string[];
+  staff: number | null;
+  mobileUnits: number | null;
+}
+
+/** What BZU allows the organisation. */
+export interface Permissions {
+  modules: string[];
+  regions: Governorate[];
+  sensitivity: DataSensitivity;
+  maxUsers: number;
+  partnerAccountDays: number | null;
+}
+
+/** The profile BZU records when it adds or edits a stakeholder. */
+export interface OrganizationProfile {
+  name: string;
+  nameAr: string | null;
+  briefDescription: string;
+  description: string | null;
+  capabilities: Capability[];
+  coverage: Governorate[];
+  hours: OperatingHours;
+  activation: string | null;
+  responseMinutes: number | null;
+  languages: string[];
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  adminContact: Contact | null;
+  escalationContact: Contact | null;
+  registrationNumber: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  offerings: Offering[];
+  sites: Site[];
+  fieldWork: FieldWork;
+  permissions: Permissions;
+}
+
+export interface Organization extends OrganizationProfile {
+  id: string;
   type: OrganizationType;
   parentId: string | null;
   status: OrganizationStatus;
-  capabilities: Capability[];
-  coverage: Governorate[];
-  contactName: string;
-  contactPhone: string;
-  contactEmail: string;
-  registrationNumber: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  offerings: Offering[];
   registeredAt: string;
   decidedAt: string | null;
   statusReason: string | null;
+  changedAt: string | null;
 }
 
-export interface RegisterOrganization {
-  name: string;
+export interface RegisterOrganization extends OrganizationProfile {
   type: OrganizationType;
   parentId: string | null;
-  capabilities: Capability[];
-  coverage: Governorate[];
-  contactName: string;
-  contactPhone: string;
-  contactEmail: string;
-  registrationNumber: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  offerings: Offering[];
 }
 
-/** What an organisation offers for one of its capabilities. */
+/** One service the organisation offers within a capability; kind and unit are lookup codes. */
 export interface Offering {
   capability: Capability;
   description: string;
   capacity: number | null;
+  kind: string | null;
+  unit: string | null;
 }

@@ -22,15 +22,551 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Medaigency.Organizations.Domain.Lookup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "Code")
+                        .IsUnique();
+
+                    b.ToTable("Lookups");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("63775761-71eb-4c19-4ed6-2d002f2fa1c7"),
+                            Category = "MedicalEmergency",
+                            Code = "emergency-department",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "قسم الطوارئ",
+                            NameEn = "Emergency department"
+                        },
+                        new
+                        {
+                            Id = new Guid("3f9c7393-56c0-4f7c-4a3d-ab25ce945308"),
+                            Category = "MedicalEmergency",
+                            Code = "first-aid-post",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "نقطة إسعاف أولي",
+                            NameEn = "First aid post"
+                        },
+                        new
+                        {
+                            Id = new Guid("e1e3bd31-63c9-6142-55ac-4e02f5b0e6b1"),
+                            Category = "AmbulanceTransport",
+                            Code = "bls-ambulance",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "إسعاف أساسي",
+                            NameEn = "Basic life support ambulance"
+                        },
+                        new
+                        {
+                            Id = new Guid("ee04745b-de87-c21d-cb11-8596e33275c8"),
+                            Category = "AmbulanceTransport",
+                            Code = "als-ambulance",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "إسعاف متقدم",
+                            NameEn = "Advanced life support ambulance"
+                        },
+                        new
+                        {
+                            Id = new Guid("2d28be22-1643-c596-3e3a-8161d87a3c04"),
+                            Category = "AmbulanceTransport",
+                            Code = "patient-transfer",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "نقل المرضى",
+                            NameEn = "Patient transfer"
+                        },
+                        new
+                        {
+                            Id = new Guid("a6dd0f4c-978d-701e-04ac-975cbdbd832a"),
+                            Category = "HospitalBeds",
+                            Code = "general-beds",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "أسرّة عامة",
+                            NameEn = "General beds"
+                        },
+                        new
+                        {
+                            Id = new Guid("144b144d-9423-cca2-095a-a969a47997d1"),
+                            Category = "HospitalBeds",
+                            Code = "icu-beds",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "أسرّة العناية المكثفة",
+                            NameEn = "Intensive care beds"
+                        },
+                        new
+                        {
+                            Id = new Guid("23ed80d9-882d-7b1f-29e7-239d8100eb07"),
+                            Category = "HospitalBeds",
+                            Code = "paediatric-beds",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "أسرّة الأطفال",
+                            NameEn = "Paediatric beds"
+                        },
+                        new
+                        {
+                            Id = new Guid("510d54f2-10b9-0ce2-527a-5a3e817b7756"),
+                            Category = "HospitalBeds",
+                            Code = "burns-beds",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "أسرّة وحدة الحروق",
+                            NameEn = "Burns unit beds"
+                        },
+                        new
+                        {
+                            Id = new Guid("01585f2c-eade-6ae7-06ad-091b361f18f8"),
+                            Category = "Blood",
+                            Code = "blood-units",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "وحدات الدم",
+                            NameEn = "Blood units"
+                        },
+                        new
+                        {
+                            Id = new Guid("4cf897cf-271a-641e-480d-a75de1df3b4c"),
+                            Category = "Blood",
+                            Code = "blood-donation-drive",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "حملة تبرع بالدم",
+                            NameEn = "Blood donation drive"
+                        },
+                        new
+                        {
+                            Id = new Guid("4c079b7a-455f-ff47-ffb3-8a143b9572a3"),
+                            Category = "FireAndRescue",
+                            Code = "fire-engine",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "سيارة إطفاء",
+                            NameEn = "Fire engine"
+                        },
+                        new
+                        {
+                            Id = new Guid("7a9c7772-5c52-af41-2c09-170ea45838c8"),
+                            Category = "FireAndRescue",
+                            Code = "search-and-rescue",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "البحث والإنقاذ",
+                            NameEn = "Search and rescue"
+                        },
+                        new
+                        {
+                            Id = new Guid("feb1d37b-c85e-031c-ca62-8eccb0e7821a"),
+                            Category = "FireAndRescue",
+                            Code = "hazmat-team",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "فريق المواد الخطرة",
+                            NameEn = "Hazardous materials team"
+                        },
+                        new
+                        {
+                            Id = new Guid("2dfb8eed-56de-7f75-d25c-2b73356eb10a"),
+                            Category = "RoadAndPolice",
+                            Code = "traffic-control",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "تنظيم السير",
+                            NameEn = "Traffic control"
+                        },
+                        new
+                        {
+                            Id = new Guid("fc0ce947-df5c-5e6b-dd44-025b7da0b819"),
+                            Category = "RoadAndPolice",
+                            Code = "public-order",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "حفظ النظام العام",
+                            NameEn = "Public order"
+                        },
+                        new
+                        {
+                            Id = new Guid("93e90c5a-ac2d-06b3-9983-73270a6bcf38"),
+                            Category = "Shelter",
+                            Code = "collective-shelter",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "مركز إيواء جماعي",
+                            NameEn = "Collective shelter"
+                        },
+                        new
+                        {
+                            Id = new Guid("5631d962-da5c-93da-fb84-9a5c3b08c5ea"),
+                            Category = "Shelter",
+                            Code = "shelter-kits",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "خيام وأطقم إيواء",
+                            NameEn = "Tents and shelter kits"
+                        },
+                        new
+                        {
+                            Id = new Guid("2c5eaf26-92e6-165e-f7f2-87fc868a5deb"),
+                            Category = "Food",
+                            Code = "food-parcels",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "طرود غذائية",
+                            NameEn = "Food parcels"
+                        },
+                        new
+                        {
+                            Id = new Guid("0986e4bd-d692-f9c2-82ad-7ac4358c59ad"),
+                            Category = "Food",
+                            Code = "hot-meals",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "وجبات ساخنة",
+                            NameEn = "Hot meals"
+                        },
+                        new
+                        {
+                            Id = new Guid("4013ef9e-8bd6-a17a-74a4-72457a5e4025"),
+                            Category = "Water",
+                            Code = "water-trucking",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "نقل المياه بالصهاريج",
+                            NameEn = "Water trucking"
+                        },
+                        new
+                        {
+                            Id = new Guid("012e085d-c339-dacf-852f-b87a8bbb2a1c"),
+                            Category = "Water",
+                            Code = "drinking-water",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "مياه شرب معبأة",
+                            NameEn = "Bottled drinking water"
+                        },
+                        new
+                        {
+                            Id = new Guid("6e1c012a-3d4f-a0de-e514-553bc4b9db6b"),
+                            Category = "AnimalRescue",
+                            Code = "animal-rescue",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "إنقاذ الحيوانات",
+                            NameEn = "Animal rescue"
+                        },
+                        new
+                        {
+                            Id = new Guid("f209c22c-366a-cae7-5748-db575cdc46c7"),
+                            Category = "AnimalRescue",
+                            Code = "veterinary-care",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "رعاية بيطرية",
+                            NameEn = "Veterinary care"
+                        },
+                        new
+                        {
+                            Id = new Guid("c24f77fc-7442-b94c-d30d-d08a4cc9a956"),
+                            Code = "beds",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "أسرّة",
+                            NameEn = "Beds"
+                        },
+                        new
+                        {
+                            Id = new Guid("448b88d0-3e63-37d2-cc39-9ac11bf606fa"),
+                            Code = "ambulances",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "سيارات إسعاف",
+                            NameEn = "Ambulances"
+                        },
+                        new
+                        {
+                            Id = new Guid("f2c7c7cc-85e4-71c4-475a-4bf58a06a07a"),
+                            Code = "vehicles",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "مركبات",
+                            NameEn = "Vehicles"
+                        },
+                        new
+                        {
+                            Id = new Guid("bb7eef30-3313-8418-8924-8dacedc00e83"),
+                            Code = "teams",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "فرق",
+                            NameEn = "Teams"
+                        },
+                        new
+                        {
+                            Id = new Guid("264fc14a-f4dd-68c0-a55a-bdb4d168c7e3"),
+                            Code = "people",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "أشخاص",
+                            NameEn = "People"
+                        },
+                        new
+                        {
+                            Id = new Guid("59d9d8ca-fb04-c5aa-d61c-2277086c1e5d"),
+                            Code = "blood-units",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "وحدات دم",
+                            NameEn = "Units of blood"
+                        },
+                        new
+                        {
+                            Id = new Guid("6af04acf-25d3-d649-0331-cf9d9987d4c1"),
+                            Code = "parcels",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "طرود",
+                            NameEn = "Parcels"
+                        },
+                        new
+                        {
+                            Id = new Guid("f3892357-c866-7857-4885-51699998ba28"),
+                            Code = "meals-per-day",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "وجبات يوميًا",
+                            NameEn = "Meals a day"
+                        },
+                        new
+                        {
+                            Id = new Guid("9b955562-29a9-f6c4-7999-1d84b04e1ca7"),
+                            Code = "litres-per-day",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "لترات يوميًا",
+                            NameEn = "Litres a day"
+                        },
+                        new
+                        {
+                            Id = new Guid("49699f1f-0207-2632-44ba-e47d1a50740c"),
+                            Code = "shelter-places",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "أماكن إيواء",
+                            NameEn = "Shelter places"
+                        },
+                        new
+                        {
+                            Id = new Guid("4d2fb7eb-4a59-8315-9c7a-1a8ead502997"),
+                            Code = "ambulance-crew",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "طاقم إسعاف",
+                            NameEn = "Ambulance crew"
+                        },
+                        new
+                        {
+                            Id = new Guid("b416b97c-593c-1053-f95d-898ad8d27c35"),
+                            Code = "rescue-team",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "فريق إنقاذ",
+                            NameEn = "Rescue team"
+                        },
+                        new
+                        {
+                            Id = new Guid("11d76702-f9e6-b950-b0e0-fa6de8fb0a69"),
+                            Code = "firefighting-crew",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "طاقم إطفاء",
+                            NameEn = "Firefighting crew"
+                        },
+                        new
+                        {
+                            Id = new Guid("48582d64-5975-3fda-5d85-32c5553e89a1"),
+                            Code = "medical-team",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "فريق طبي",
+                            NameEn = "Medical team"
+                        },
+                        new
+                        {
+                            Id = new Guid("6138f58d-3d92-782d-c7af-89f815677354"),
+                            Code = "volunteer-team",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "فريق متطوعين",
+                            NameEn = "Volunteer team"
+                        },
+                        new
+                        {
+                            Id = new Guid("2da48069-ae95-56ad-4a69-54d0eece3a3b"),
+                            Code = "distribution-team",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "فريق توزيع",
+                            NameEn = "Distribution team"
+                        },
+                        new
+                        {
+                            Id = new Guid("48b870df-5965-113e-d387-a2c2bfd1aee5"),
+                            Code = "police-patrol",
+                            IsActive = true,
+                            Kind = "TeamType",
+                            NameAr = "دورية شرطة",
+                            NameEn = "Police patrol"
+                        },
+                        new
+                        {
+                            Id = new Guid("659b0f4e-1bd3-9e7e-1720-60d3f53b625f"),
+                            Code = "paramedic",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "مسعف",
+                            NameEn = "Paramedic"
+                        },
+                        new
+                        {
+                            Id = new Guid("530218fa-6d62-bcb6-6a51-8b26e1ddd751"),
+                            Code = "first-aid",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "إسعاف أولي",
+                            NameEn = "First aid"
+                        },
+                        new
+                        {
+                            Id = new Guid("98a76f18-087a-c43c-1464-a6002535e455"),
+                            Code = "nurse",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "تمريض",
+                            NameEn = "Nurse"
+                        },
+                        new
+                        {
+                            Id = new Guid("3b053737-a9de-6716-9b77-c49338fd2c42"),
+                            Code = "doctor",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "طبيب",
+                            NameEn = "Doctor"
+                        },
+                        new
+                        {
+                            Id = new Guid("7bdec118-4b62-be41-5d41-385f1a9c2cea"),
+                            Code = "firefighter",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "إطفاء",
+                            NameEn = "Firefighter"
+                        },
+                        new
+                        {
+                            Id = new Guid("4be1e4cf-b03d-c3d7-bd69-610af91d74e1"),
+                            Code = "search-and-rescue",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "بحث وإنقاذ",
+                            NameEn = "Search and rescue"
+                        },
+                        new
+                        {
+                            Id = new Guid("1460bd29-e4b1-c2f4-53c2-4041d4de66bc"),
+                            Code = "driver",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "قيادة مركبات",
+                            NameEn = "Driver"
+                        },
+                        new
+                        {
+                            Id = new Guid("65f38c30-d05b-0a39-664d-0f3733ffc9f6"),
+                            Code = "psychosocial-support",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "دعم نفسي اجتماعي",
+                            NameEn = "Psychosocial support"
+                        },
+                        new
+                        {
+                            Id = new Guid("8e83fd68-fea8-9930-4392-0b3a37942e90"),
+                            Code = "logistics",
+                            IsActive = true,
+                            Kind = "Skill",
+                            NameAr = "لوجستيات",
+                            NameEn = "Logistics"
+                        });
+                });
+
             modelBuilder.Entity("Medaigency.Organizations.Domain.Organization", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Activation")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("AdminContact")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("BriefDescription")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
                     b.PrimitiveCollection<string[]>("Capabilities")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("ContactEmail")
                         .IsRequired()
@@ -58,14 +594,47 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("EscalationContact")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int?>("FieldStaff")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("FieldTeamTypes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Hours")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.PrimitiveCollection<string[]>("Languages")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
+                    b.Property<int>("MaxUsers")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MobileUnits")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NameAr")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -75,6 +644,17 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
 
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("PartnerAccountDays")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("PermittedModules")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<string[]>("PermittedRegions")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.Property<DateTimeOffset>("RegisteredAt")
                         .HasColumnType("timestamp with time zone");
@@ -87,6 +667,18 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                     b.Property<string>("RegistrationNumber")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("ResponseMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sensitivity")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Sites")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -101,6 +693,9 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("WorksInField")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

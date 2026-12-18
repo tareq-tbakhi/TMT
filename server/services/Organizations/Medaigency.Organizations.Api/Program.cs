@@ -20,5 +20,6 @@ if (app.Configuration.GetValue<bool>("Demo:Enabled"))
 
 app.UseServiceDefaults();
 app.MapOrganizationEndpoints();
+app.MapLookupEndpoints();
 app.MapGrpcService<OrganizationDirectoryGrpcService>();
 await app.RunAsync();

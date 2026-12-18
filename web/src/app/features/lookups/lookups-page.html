@@ -1,0 +1,107 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('lookups.title') }}</h1>
+    <p>{{ t('lookups.subtitle') }}</p>
+  </div>
+</header>
+
+<section class="card">
+  <div class="chips" role="tablist" [attr.aria-label]="t('lookups.title')">
+    @for (option of kinds; track option) {
+      <button type="button" class="chip" role="tab" [attr.aria-selected]="kind() === option" [attr.aria-pressed]="kind() === option" (click)="kind.set(option); editing.set(null)">
+        {{ language.label('lookupKind', option) }}
+      </button>
+    }
+  </div>
+</section>
+
+<section class="card" aria-live="polite">
+  @if (lookups.error()) {
+    <p class="error" role="alert">{{ t('common.loadError') }}</p>
+  } @else if (lookups.isLoading()) {
+    <p class="muted">{{ t('common.loading') }}</p>
+  } @else {
+    <table class="members">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('lookups.nameEn') }}</th>
+          <th scope="col">{{ t('lookups.nameAr') }}</th>
+          @if (kind() === 'ServiceKind') {
+            <th scope="col">{{ t('lookups.category') }}</th>
+          }
+          <th scope="col">{{ t('lookups.code') }}</th>
+          <th scope="col">{{ t('users.status') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ t('users.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (lookup of rows(); track lookup.id) {
+          <tr>
+            @if (editing()?.id === lookup.id) {
+              <td><input [attr.aria-label]="t('lookups.nameEn')" maxlength="100" [value]="editing()!.nameEn" (input)="editing.set({ id: lookup.id, nameEn: inputValue($event), nameAr: editing()!.nameAr })" /></td>
+              <td><input [attr.aria-label]="t('lookups.nameAr')" dir="rtl" maxlength="100" [value]="editing()!.nameAr" (input)="editing.set({ id: lookup.id, nameEn: editing()!.nameEn, nameAr: inputValue($event) })" /></td>
+            } @else {
+              <td>{{ lookup.nameEn }}</td>
+              <td dir="rtl">{{ lookup.nameAr }}</td>
+            }
+            @if (kind() === 'ServiceKind') {
+              <td>{{ lookup.category ? language.label('capability', lookup.category) : '' }}</td>
+            }
+            <td><code dir="ltr">{{ lookup.code }}</code></td>
+            <td>
+              <span class="badge" [class.badge-Approved]="lookup.isActive" [class.badge-Suspended]="!lookup.isActive">
+                {{ t(lookup.isActive ? 'lookups.active' : 'lookups.retired') }}
+              </span>
+            </td>
+            <td class="row-actions">
+              @if (editing()?.id === lookup.id) {
+                <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="save(lookup)">{{ t('lookups.save') }}</button>
+                <button type="button" class="btn" (click)="editing.set(null)">{{ t('common.cancel') }}</button>
+              } @else {
+                <button type="button" class="btn" (click)="editing.set({ id: lookup.id, nameEn: lookup.nameEn, nameAr: lookup.nameAr })">{{ t('lookups.rename') }}</button>
+                <button type="button" class="btn" [class.btn-danger]="lookup.isActive" [disabled]="busy()" (click)="toggleActive(lookup)">
+                  {{ t(lookup.isActive ? 'lookups.retire' : 'lookups.restore') }}
+                </button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="muted">{{ t('lookups.empty') }}</td></tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>
+
+<section class="card">
+  <h2>{{ t('lookups.add') }}</h2>
+  <form class="add" (submit)="add($event)">
+    <div class="field">
+      <label for="lookup-en">{{ t('lookups.nameEn') }}</label>
+      <input id="lookup-en" maxlength="100" [value]="nameEn()" (input)="nameEn.set(inputValue($event))" required />
+    </div>
+    <div class="field">
+      <label for="lookup-ar">{{ t('lookups.nameAr') }}</label>
+      <input id="lookup-ar" dir="rtl" maxlength="100" [value]="nameAr()" (input)="nameAr.set(inputValue($event))" required />
+    </div>
+    <div class="field">
+      <label for="lookup-code">{{ t('lookups.code') }}</label>
+      <input id="lookup-code" dir="ltr" maxlength="48" aria-describedby="code-hint" [value]="code()" (input)="code.set(inputValue($event))" required />
+      <span id="code-hint" class="muted">{{ t('lookups.codeHint') }}</span>
+    </div>
+    @if (kind() === 'ServiceKind') {
+      <div class="field">
+        <label for="lookup-category">{{ t('lookups.category') }}</label>
+        <select id="lookup-category" (change)="category.set($any(inputValue($event)))">
+          @for (option of categories; track option) {
+            <option [value]="option" [selected]="option === category()">{{ language.label('capability', option) }}</option>
+          }
+        </select>
+      </div>
+    }
+    <button type="submit" class="btn btn-primary" [disabled]="!canAdd()">{{ t('lookups.add') }}</button>
+  </form>
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+</section>

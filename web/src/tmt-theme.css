@@ -1,0 +1,132 @@
+/**
+* TMT Design System — Design Tokens
+* Copied from the TMT operator console (superwae/TMT, web/dashboard/src/styles/theme.css), so this portal has
+* the same colours, severity scale and role accents. Only the light theme is copied: the portal has no theme,
+* contrast or text-size switch yet; copy those blocks too when it gets one.
+* Keep it in step with that file; when the portal moves into the TMT console, delete this copy.
+* ----------------------------------
+* The role accent is set by a data attribute on <html>:
+* data-accent="hospital" | "police" | "civil_defense" | "firefighter" | "admin" | "patient"
+*
+* All colors meet WCAG 2.1 AA contrast.
+*/
+
+:root {
+  --font-scale: 1;
+
+  --t-canvas: #f2f5fa;
+  --t-surface: #ffffff;
+  --t-surface-2: #e9eef7;
+  --t-surface-3: #dde5f1;
+  --t-border: #d4dcea;
+  --t-border-strong: #9daabf;
+
+  --t-ink: #0f1829;
+  --t-ink-muted: #4b5a72;
+  --t-ink-faint: #64748b;
+
+  --t-primary: #2050c8;
+  --t-primary-hover: #17399b;
+  --t-primary-soft: #e3ebfc;
+  --t-on-primary: #ffffff;
+  --t-link: #1d4ed8;
+
+  --t-accent: var(--t-primary);
+  --t-accent-hover: var(--t-primary-hover);
+  --t-accent-soft: var(--t-primary-soft);
+  --t-on-accent: #ffffff;
+  --t-on-accent-soft: #17399b;
+
+  --t-success: #157138;
+  --t-success-soft: #d8f5e0;
+  --t-on-success-soft: #0c4423;
+  --t-warning: #92400e;
+  --t-warning-soft: #fdedd3;
+  --t-on-warning-soft: #6b3007;
+  --t-danger: #c11f2f;
+  --t-danger-hover: #9a1826;
+  --t-danger-soft: #fde3e5;
+  --t-on-danger-soft: #8c1622;
+  --t-info: #1d4ed8;
+  --t-info-soft: #e0eafc;
+  --t-on-info-soft: #173a9e;
+
+  --t-sos: #d81e2c;
+  --t-sos-hover: #a91622;
+  --t-on-sos: #ffffff;
+  --t-sos-halo: rgba(216, 30, 44, 0.45);
+
+  --t-sev-critical: #c11f2f;
+  --t-sev-critical-soft: #fde3e5;
+  --t-on-sev-critical-soft: #8c1622;
+  --t-sev-high: #b03a06;
+  --t-sev-high-soft: #ffe8d8;
+  --t-on-sev-high-soft: #7e2a05;
+  --t-sev-medium: #855c00;
+  --t-sev-medium-soft: #fcf1cd;
+  --t-on-sev-medium-soft: #5f4200;
+  --t-sev-low: #1d4ed8;
+  --t-sev-low-soft: #e0eafc;
+  --t-sev-undetermined: #4b5a72;
+  --t-sev-undetermined-soft: #e8ecf3;
+  --t-on-sev-low-soft: #173a9e;
+
+  --t-focus: #1d4ed8;
+
+  --t-shadow-1: 0 1px 2px rgba(15, 24, 41, 0.06), 0 1px 3px rgba(15, 24, 41, 0.08);
+  --t-shadow-2: 0 4px 12px rgba(15, 24, 41, 0.08), 0 2px 4px rgba(15, 24, 41, 0.05);
+  --t-shadow-3: 0 12px 32px rgba(15, 24, 41, 0.14), 0 4px 8px rgba(15, 24, 41, 0.06);
+
+  --t-radius-sm: 0.5rem;
+  --t-radius-md: 0.75rem;
+  --t-radius-lg: 1rem;
+  --t-radius-xl: 1.5rem;
+
+  --t-ease: cubic-bezier(0.2, 0, 0, 1);
+  --t-dur-fast: 120ms;
+  --t-dur: 200ms;
+  --t-dur-slow: 320ms;
+
+  color-scheme: light;
+}
+
+
+[data-accent="hospital"] {
+  --t-accent: #0c7d70;
+  --t-accent-hover: #085e54;
+  --t-accent-soft: #d5f2ee;
+  --t-on-accent-soft: #074e46;
+}
+[data-accent="police"] {
+  --t-accent: #4740d4;
+  --t-accent-hover: #362fb0;
+  --t-accent-soft: #e6e4fb;
+  --t-on-accent-soft: #2f2a99;
+}
+[data-accent="civil_defense"] {
+  --t-accent: #b03a06;
+  --t-accent-hover: #8a2d05;
+  --t-accent-soft: #ffe8d8;
+  --t-on-accent-soft: #7e2a05;
+}
+[data-accent="firefighter"] {
+  --t-accent: #c11f2f;
+  --t-accent-hover: #9a1826;
+  --t-accent-soft: #fde3e5;
+  --t-on-accent-soft: #8c1622;
+}
+[data-accent="admin"] {
+  --t-accent: #6d28c9;
+  --t-accent-hover: #571fa3;
+  --t-accent-soft: #efe6fc;
+  --t-on-accent-soft: #4c1d8c;
+}
+[data-accent="patient"] {
+  --t-accent: var(--t-primary);
+}
+
+
+
+html {
+  font-size: calc(16px * var(--font-scale));
+}

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div>
-    <h1>{{ t('org.register') }}</h1>
-    <p>{{ t('wizard.pendingNote') }}</p>
+    <h1>{{ t(editing() ? 'org.edit' : 'org.register') }}</h1>
+    <p>{{ t(editing() ? 'wizard.editNote' : 'wizard.pendingNote') }}</p>
   </div>
 </header>
 
@@ -14,41 +14,80 @@
 
   @switch (step()) {
     @case (0) {
+      <div class="pair">
+        <div class="field">
+          <label for="name">{{ t('org.name') }}</label>
+          <input id="name" maxlength="200" [value]="name()" (input)="name.set(inputValue($event))" required />
+        </div>
+        <div class="field">
+          <label for="name-ar">{{ t('org.nameAr') }}</label>
+          <input id="name-ar" dir="rtl" maxlength="200" [value]="nameAr()" (input)="nameAr.set(inputValue($event))" />
+        </div>
+      </div>
+      <div class="pair">
+        <div class="field">
+          <label for="type">{{ t('org.type') }}</label>
+          <select id="type" [disabled]="editing()" (change)="type.set($any(inputValue($event)))">
+            @for (option of types; track option) {
+              <option [value]="option" [selected]="option === type()">{{ language.label('type', option) }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="parent">{{ t('org.parent') }}</label>
+          <select id="parent" [disabled]="editing()" (change)="parentId.set(inputValue($event) || null)">
+            <option value="">{{ t('org.noParent') }}</option>
+            @for (parent of approvedParents(); track parent.id) {
+              <option [value]="parent.id" [selected]="parent.id === parentId()">{{ parent.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      @if (editing()) {
+        <p class="muted">{{ t('wizard.fixedNote') }}</p>
+      }
       <div class="field">
-        <label for="name">{{ t('org.name') }}</label>
-        <input id="name" maxlength="200" [value]="name()" (input)="name.set(inputValue($event))" required />
+        <label for="brief">{{ t('org.brief') }}</label>
+        <input id="brief" maxlength="160" aria-describedby="brief-hint" [value]="brief()" (input)="brief.set(inputValue($event))" required />
+        <span id="brief-hint" class="muted">{{ t('wizard.briefHint') }} ({{ brief().length }}/160)</span>
       </div>
       <div class="field">
-        <label for="type">{{ t('org.type') }}</label>
-        <select id="type" (change)="setType($event)">
-          @for (option of types; track option) {
-            <option [value]="option" [selected]="option === type()">{{ language.label('type', option) }}</option>
-          }
-        </select>
+        <label for="description">{{ t('org.description') }}</label>
+        <textarea id="description" rows="4" maxlength="2000" [value]="description()" (input)="description.set(inputValue($event))"></textarea>
       </div>
-      <div class="field">
-        <label for="parent">{{ t('org.parent') }}</label>
-        <select id="parent" (change)="parentId.set(inputValue($event) || null)">
-          <option value="">{{ t('org.noParent') }}</option>
-          @for (parent of approvedParents.value() ?? []; track parent.id) {
-            <option [value]="parent.id" [selected]="parent.id === parentId()">{{ parent.name }}</option>
-          }
-        </select>
-      </div>
-      <p class="label">{{ t('org.location') }}</p>
-      <p class="muted">
-        @if (location(); as l) {
-          <span dir="ltr">{{ l.latitude }}, {{ l.longitude }}</span>
-        } @else {
-          {{ t('wizard.locationHint') }}
-        }
-      </p>
-      <app-map-view class="pick-map" [pickable]="true" [picked]="location()" [label]="t('org.location')" (pointPicked)="location.set($event)" />
     }
     @case (1) {
+      <fieldset class="group">
+        <legend>{{ t('org.hours') }}</legend>
+        <div class="chips">
+          @for (option of hourOptions; track option) {
+            <button type="button" class="chip" [attr.aria-pressed]="hours() === option" (click)="hours.set(option)">{{ language.label('hours', option) }}</button>
+          }
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="activation">{{ t('org.activation') }}</label>
+        <input id="activation" maxlength="200" aria-describedby="activation-hint" [value]="activation()" (input)="activation.set(inputValue($event))" />
+        <span id="activation-hint" class="muted">{{ t('wizard.activationHint') }}</span>
+      </div>
+      <div class="field narrow">
+        <label for="response">{{ t('org.responseMinutes') }}</label>
+        <input id="response" inputmode="numeric" dir="ltr" maxlength="4" [value]="responseMinutes()" (input)="responseMinutes.set(inputValue($event))" />
+      </div>
+      <fieldset class="group">
+        <legend>{{ t('org.languages') }}</legend>
+        <div class="chips">
+          @for (option of languageOptions; track option) {
+            <button type="button" class="chip" [attr.aria-pressed]="spokenLanguages().has(option)" (click)="toggle(spokenLanguages, option)">{{ language.label('lang', option) }}</button>
+          }
+        </div>
+      </fieldset>
+    }
+    @case (2) {
+      <p class="muted">{{ t('wizard.servicesHint') }}</p>
       <div class="chips">
         @for (capability of capabilityOptions; track capability) {
-          <button type="button" class="chip" [attr.aria-pressed]="selectedCapabilities().has(capability)" (click)="toggle(selectedCapabilities, capability)">
+          <button type="button" class="chip" [attr.aria-pressed]="selectedCapabilities().has(capability)" (click)="toggleCapability(capability)">
             {{ language.label('capability', capability) }}
           </button>
         }
@@ -56,70 +95,188 @@
       @for (capability of selectedCapabilities(); track capability) {
         <fieldset class="offering">
           <legend>{{ language.label('capability', capability) }}</legend>
-          <div class="field">
-            <label [for]="'offer-' + capability">{{ t('org.offeringDescription') }}</label>
-            <input [id]="'offer-' + capability" maxlength="200" [value]="offering(capability).description" (input)="setOffering(capability, 'description', $event)" />
-          </div>
-          <div class="field">
-            <label [for]="'capacity-' + capability">{{ t('org.capacity') }}</label>
-            <input [id]="'capacity-' + capability" inputmode="numeric" dir="ltr" maxlength="7" [value]="offering(capability).capacity" (input)="setOffering(capability, 'capacity', $event)" />
-          </div>
+          @for (row of rowsOf(capability); track row.key) {
+            <div class="service-row">
+              <div class="field">
+                <label [for]="'kind-' + row.key">{{ t('org.serviceKind') }}</label>
+                <select [id]="'kind-' + row.key" (change)="setOffering(row.key, 'kind', $event)">
+                  <option value="">{{ t('org.notGiven') }}</option>
+                  @for (kind of kindsOf(capability); track kind.code) {
+                    <option [value]="kind.code" [selected]="kind.code === row.kind">{{ language.pick(kind) }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field grow">
+                <label [for]="'offer-' + row.key">{{ t('org.offeringDescription') }}</label>
+                <input [id]="'offer-' + row.key" maxlength="200" [value]="row.description" (input)="setOffering(row.key, 'description', $event)" required />
+              </div>
+              <div class="field narrow">
+                <label [for]="'capacity-' + row.key">{{ t('org.capacity') }}</label>
+                <input [id]="'capacity-' + row.key" inputmode="numeric" dir="ltr" maxlength="7" [value]="row.capacity" (input)="setOffering(row.key, 'capacity', $event)" />
+              </div>
+              <div class="field">
+                <label [for]="'unit-' + row.key">{{ t('org.unit') }}</label>
+                <select [id]="'unit-' + row.key" (change)="setOffering(row.key, 'unit', $event)">
+                  <option value="">{{ t('org.notGiven') }}</option>
+                  @for (unit of units(); track unit.code) {
+                    <option [value]="unit.code" [selected]="unit.code === row.unit">{{ language.pick(unit) }}</option>
+                  }
+                </select>
+              </div>
+              <button type="button" class="btn btn-link remove" [attr.aria-label]="t('wizard.removeService')" (click)="removeOffering(row.key)">{{ t('wizard.remove') }}</button>
+            </div>
+          }
+          <button type="button" class="btn" (click)="addOffering(capability)">{{ t('wizard.addService') }}</button>
         </fieldset>
       }
     }
-    @case (2) {
-      <div class="chips">
-        <button type="button" class="chip" (click)="selectAllGovernorates()">{{ t('wizard.selectAll') }}</button>
-        @for (code of governorateOptions; track code) {
-          <button type="button" class="chip" [attr.aria-pressed]="coverage().has(code)" (click)="toggle(coverage, code)">
-            {{ language.label('gov', code) }}
-          </button>
-        }
-      </div>
-    }
     @case (3) {
-      <div class="field">
-        <label for="contact-name">{{ t('org.contactName') }}</label>
-        <input id="contact-name" maxlength="200" autocomplete="name" [value]="contactName()" (input)="contactName.set(inputValue($event))" required />
-      </div>
-      <div class="field">
-        <label for="contact-phone">{{ t('org.contactPhone') }}</label>
-        <input id="contact-phone" type="tel" dir="ltr" maxlength="32" autocomplete="tel" [value]="contactPhone()" (input)="contactPhone.set(inputValue($event))" required />
-      </div>
-      <div class="field">
-        <label for="contact-email">{{ t('org.contactEmail') }}</label>
-        <input id="contact-email" type="email" dir="ltr" maxlength="254" autocomplete="email" [value]="contactEmail()" (input)="contactEmail.set(inputValue($event))" required />
-      </div>
+      <fieldset class="group">
+        <legend>{{ t('org.coverage') }}</legend>
+        <div class="chips">
+          <button type="button" class="chip" (click)="selectAllGovernorates()">{{ t('wizard.selectAll') }}</button>
+          @for (code of governorateOptions; track code) {
+            <button type="button" class="chip" [attr.aria-pressed]="coverage().has(code)" (click)="toggle(coverage, code)">
+              {{ language.label('gov', code) }}
+            </button>
+          }
+        </div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>{{ t('org.sites') }}</legend>
+        <div class="site-row">
+          <button type="button" class="chip" [attr.aria-pressed]="mapTarget() === 'base'" (click)="mapTarget.set('base')">{{ t('org.location') }}</button>
+          <span class="muted" dir="ltr">
+            @if (location(); as l) { {{ l.latitude }}, {{ l.longitude }} } @else { {{ t('org.notGiven') }} }
+          </span>
+        </div>
+        @for (site of sites(); track site.key) {
+          <div class="site-row">
+            <button type="button" class="chip" [attr.aria-pressed]="mapTarget() === site.key" (click)="mapTarget.set(site.key)">{{ t('wizard.placeOnMap') }}</button>
+            <input [attr.aria-label]="t('org.siteName')" [placeholder]="t('org.siteName')" maxlength="200" [value]="site.name" (input)="setSite(site.key, 'name', $event)" required />
+            <input [attr.aria-label]="t('org.siteHours')" [placeholder]="t('org.siteHours')" maxlength="200" [value]="site.hours" (input)="setSite(site.key, 'hours', $event)" />
+            <span class="muted" dir="ltr">
+              @if (site.point; as p) { {{ p.latitude }}, {{ p.longitude }} } @else { {{ t('wizard.notPlaced') }} }
+            </span>
+            <button type="button" class="btn btn-link" (click)="removeSite(site.key)">{{ t('wizard.remove') }}</button>
+          </div>
+        }
+        <button type="button" class="btn" (click)="addSite()">{{ t('wizard.addSite') }}</button>
+      </fieldset>
+      <p class="muted">{{ t('wizard.placing') }}: <strong>{{ targetName() }}</strong></p>
+      <app-map-view class="pick-map" [pickable]="true" [picked]="mapPoint()" [markers]="placed()" [label]="targetName()" (pointPicked)="place($event)" />
+    }
+    @case (4) {
+      <label class="check">
+        <input type="checkbox" [checked]="inField()" (change)="inField.set(!inField())" />
+        {{ t('org.inField') }}
+      </label>
+      @if (inField()) {
+        <fieldset class="group">
+          <legend>{{ t('org.teamTypes') }}</legend>
+          <div class="chips">
+            @for (option of teamTypeOptions(); track option.code) {
+              <button type="button" class="chip" [attr.aria-pressed]="teamTypes().has(option.code)" (click)="toggle(teamTypes, option.code)">{{ language.pick(option) }}</button>
+            }
+          </div>
+        </fieldset>
+        <div class="pair">
+          <div class="field">
+            <label for="staff">{{ t('org.fieldStaff') }}</label>
+            <input id="staff" inputmode="numeric" dir="ltr" maxlength="6" [value]="staff()" (input)="staff.set(inputValue($event))" />
+          </div>
+          <div class="field">
+            <label for="mobile-units">{{ t('org.mobileUnits') }}</label>
+            <input id="mobile-units" inputmode="numeric" dir="ltr" maxlength="5" [value]="mobileUnits()" (input)="mobileUnits.set(inputValue($event))" />
+          </div>
+        </div>
+        <p class="muted">{{ t('wizard.fieldNote') }}</p>
+      }
+    }
+    @case (5) {
+      <fieldset class="group">
+        <legend>{{ t('org.contact') }}</legend>
+        <ng-container *ngTemplateOutlet="contactFields; context: { $implicit: focal, id: 'focal', required: true }" />
+      </fieldset>
+      <fieldset class="group">
+        <legend>{{ t('org.adminContact') }} ({{ t('common.optional') }})</legend>
+        <ng-container *ngTemplateOutlet="contactFields; context: { $implicit: adminContact, id: 'admin', required: false }" />
+      </fieldset>
+      <fieldset class="group">
+        <legend>{{ t('org.escalationContact') }} ({{ t('common.optional') }})</legend>
+        <ng-container *ngTemplateOutlet="contactFields; context: { $implicit: escalationContact, id: 'escalation', required: false }" />
+      </fieldset>
       <div class="field">
         <label for="registration-number">{{ t('org.registrationNumber') }}</label>
         <input id="registration-number" maxlength="64" aria-describedby="registration-hint" [value]="registrationNumber()" (input)="registrationNumber.set(inputValue($event))" />
         <span id="registration-hint" class="muted">{{ t('wizard.registrationHint') }}</span>
       </div>
     }
-    @case (4) {
+    @case (6) {
+      <p class="muted">{{ t('wizard.permissionsHint') }}</p>
+      <fieldset class="group">
+        <legend>{{ t('org.modules') }}</legend>
+        <div class="chips">
+          @for (option of moduleOptions; track option) {
+            <button type="button" class="chip" [attr.aria-pressed]="permittedModules().has(option)" (click)="toggle(permittedModules, option)">{{ language.label('module', option) }}</button>
+          }
+        </div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>{{ t('org.regions') }}</legend>
+        <div class="chips">
+          @for (code of governorateOptions; track code) {
+            <button type="button" class="chip" [attr.aria-pressed]="permittedRegions().has(code)" (click)="toggleRegion(code)">{{ language.label('gov', code) }}</button>
+          }
+        </div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>{{ t('org.sensitivity') }}</legend>
+        <div class="chips">
+          @for (option of sensitivityOptions; track option) {
+            <button type="button" class="chip" [attr.aria-pressed]="sensitivity() === option" (click)="sensitivity.set(option)">{{ language.label('sensitivity', option) }}</button>
+          }
+        </div>
+      </fieldset>
+      <div class="pair">
+        <div class="field">
+          <label for="max-users">{{ t('org.maxUsers') }}</label>
+          <input id="max-users" inputmode="numeric" dir="ltr" maxlength="4" [value]="maxUsers()" (input)="maxUsers.set(inputValue($event))" required />
+        </div>
+        <div class="field">
+          <label for="partner-days">{{ t('org.partnerDays') }}</label>
+          <input id="partner-days" inputmode="numeric" dir="ltr" maxlength="3" [value]="partnerDays()" (input)="partnerDays.set(inputValue($event))" />
+        </div>
+      </div>
+    }
+    @case (7) {
       <dl>
         <dt class="label">{{ t('org.name') }}</dt>
-        <dd>{{ name() }}</dd>
+        <dd>{{ name() }}@if (nameAr()) { · <span dir="rtl">{{ nameAr() }}</span> }</dd>
         <dt class="label">{{ t('org.type') }}</dt>
-        <dd>{{ language.label('type', type()) }}</dd>
-        <dt class="label">{{ t('org.parent') }}</dt>
-        <dd>{{ parentName() }}</dd>
-        <dt class="label">{{ t('org.capabilities') }}</dt>
-        <dd>{{ language.list('capability', selectedCapabilities()) }}</dd>
-        <dt class="label">{{ t('org.coverage') }}</dt>
-        <dd>{{ language.list('gov', coverage()) }}</dd>
-        <dt class="label">{{ t('org.contact') }}</dt>
-        <dd>{{ contactName() }}<br /><span dir="ltr">{{ contactPhone() }}</span> · <span dir="ltr">{{ contactEmail() }}</span></dd>
-        <dt class="label">{{ t('org.registrationNumber') }}</dt>
-        <dd>{{ registrationNumber() || t('org.notGiven') }}</dd>
-        <dt class="label">{{ t('org.location') }}</dt>
+        <dd>{{ language.label('type', type()) }} · {{ parentName() }}</dd>
+        <dt class="label">{{ t('org.brief') }}</dt>
+        <dd>{{ brief() }}</dd>
+        <dt class="label">{{ t('org.hours') }}</dt>
+        <dd>{{ language.label('hours', hours()) }}@if (activation()) { · {{ activation() }} }@if (responseMinutes()) { · {{ responseMinutes() }} {{ t('org.minutes') }} }</dd>
+        <dt class="label">{{ t('wizard.capabilities') }}</dt>
         <dd>
-          @if (location(); as l) {
-            <span dir="ltr">{{ l.latitude }}, {{ l.longitude }}</span>
-          } @else {
+          @for (row of offerings(); track row.key) {
+            <div>{{ language.label('capability', row.capability) }}@if (row.kind) { · {{ lookupName(row.kind) }} }: {{ row.description }}@if (row.capacity) { · {{ row.capacity }} @if (row.unit) { {{ lookupName(row.unit) }} } }</div>
+          } @empty {
             {{ t('org.notGiven') }}
           }
         </dd>
+        <dt class="label">{{ t('org.coverage') }}</dt>
+        <dd>{{ language.list('gov', coverage()) }}</dd>
+        <dt class="label">{{ t('org.sites') }}</dt>
+        <dd>{{ sites().length }}</dd>
+        <dt class="label">{{ t('wizard.fieldWork') }}</dt>
+        <dd>{{ t(inField() ? 'org.inFieldYes' : 'org.inFieldNo') }}</dd>
+        <dt class="label">{{ t('org.contact') }}</dt>
+        <dd>{{ focal().name }}<br /><span dir="ltr">{{ focal().phone }}</span> · <span dir="ltr">{{ focal().email }}</span></dd>
+        <dt class="label">{{ t('wizard.permissions') }}</dt>
+        <dd>{{ language.list('module', permittedModules()) }} · {{ language.label('sensitivity', sensitivity()) }} · {{ maxUsers() }} {{ t('org.userAccounts') }}</dd>
       </dl>
       @if (selectedCapabilities().size === 0) {
         <p class="warning" role="note">{{ t('wizard.noCapabilities') }}</p>
@@ -140,7 +297,24 @@
     @if (step() < steps.length - 1) {
       <button type="button" class="btn btn-primary" [disabled]="!canContinue()" (click)="step.set(step() + 1)">{{ t('common.next') }}</button>
     } @else {
-      <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="submit()">{{ t('wizard.submit') }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="submit()">{{ t(editing() ? 'wizard.save' : 'wizard.submit') }}</button>
     }
   </footer>
 </section>
+
+<ng-template #contactFields let-contact let-id="id" let-required="required">
+  <div class="contact">
+    <div class="field">
+      <label [for]="id + '-name'">{{ t('org.personName') }}</label>
+      <input [id]="id + '-name'" maxlength="200" autocomplete="off" [value]="contact().name" (input)="setContact(contact, 'name', $event)" [required]="required" />
+    </div>
+    <div class="field">
+      <label [for]="id + '-phone'">{{ t('org.contactPhone') }}</label>
+      <input [id]="id + '-phone'" type="tel" dir="ltr" maxlength="32" autocomplete="off" [value]="contact().phone" (input)="setContact(contact, 'phone', $event)" [required]="required" />
+    </div>
+    <div class="field">
+      <label [for]="id + '-email'">{{ t('org.contactEmail') }}</label>
+      <input [id]="id + '-email'" type="email" dir="ltr" maxlength="254" autocomplete="off" [value]="contact().email" (input)="setContact(contact, 'email', $event)" [required]="required" />
+    </div>
+  </div>
+</ng-template>

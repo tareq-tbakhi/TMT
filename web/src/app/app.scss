@@ -1,14 +1,24 @@
+/* The TMT console's top bar: brand, page links as pills, actions at the end. */
+.container { inline-size: 100%; max-inline-size: 1440px; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2rem); }
 .topbar {
-  display: flex; align-items: center; gap: var(--space-3);
-  block-size: 56px; padding-inline: var(--space-6);
-  background: var(--color-surface); border-block-end: 1px solid var(--color-border);
+  position: sticky; inset-block-start: 0; z-index: 1000;
+  background: color-mix(in srgb, var(--t-surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-block-end: 1px solid var(--t-border);
 }
-.brand { font-weight: 700; color: var(--color-text); text-decoration: none; }
-.spacer { flex: 1; }
-.user { color: var(--color-text); }
-.layout { display: grid; grid-template-columns: 220px 1fr; min-block-size: calc(100vh - 56px); }
-.sidenav { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4); border-inline-end: 1px solid var(--color-border); background: var(--color-surface); }
-.sidenav a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--color-text); text-decoration: none; }
-.sidenav a.active { background: var(--tone-info-bg); color: var(--color-primary); font-weight: 600; }
-.content { padding: var(--space-6); min-inline-size: 0; }
-@media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .sidenav { display: flex; flex-wrap: wrap; } }
+.row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; row-gap: 0.35rem; min-block-size: 64px; }
+.brand { display: flex; align-items: center; gap: 0.6rem; min-block-size: 44px; font-weight: 800; font-size: 1.1rem; color: var(--t-ink); text-decoration: none; }
+.logo {
+  display: grid; place-items: center; inline-size: 34px; block-size: 34px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--t-accent), var(--t-accent-hover)); color: var(--t-on-accent);
+  font-weight: 900; box-shadow: var(--t-shadow-1);
+}
+.nav { display: flex; flex: 1; flex-wrap: wrap; gap: 0.25rem; margin-inline-start: 1rem; }
+.nav a, .user {
+  display: inline-flex; align-items: center; min-block-size: 44px; padding: 0.45rem 0.8rem;
+  border-radius: var(--t-radius-md); color: var(--t-ink-muted); font-weight: 600; text-decoration: none;
+}
+.nav a:hover, .user:hover { background: var(--t-surface-2); color: var(--t-ink); }
+.nav a[aria-current="page"], .user[aria-current="page"] { background: var(--t-accent-soft); color: var(--t-on-accent-soft); }
+.actions { display: flex; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
+.content { padding-block: 1.5rem 3rem; }

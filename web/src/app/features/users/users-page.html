@@ -1,0 +1,123 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('users.title') }}</h1>
+    <p>{{ t('users.subtitle') }}</p>
+  </div>
+</header>
+
+<section class="card">
+  <div class="field">
+    <label for="organization">{{ t('users.organization') }}</label>
+    <select id="organization" [value]="selectedId()" (change)="choose(inputValue($event))">
+      <option value="">{{ t('users.pick') }}</option>
+      @for (organization of organizations(); track organization.id) {
+        <option [value]="organization.id" [selected]="organization.id === selectedId()">{{ organization.name }} · {{ language.label('status', organization.status) }}</option>
+      }
+    </select>
+  </div>
+</section>
+
+@if (selectedId()) {
+  <section class="card" aria-live="polite">
+    <h2>{{ selected()?.name }}</h2>
+    @if (membersError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    } @else if (members.isLoading()) {
+      <p class="muted">{{ t('common.loading') }}</p>
+    } @else {
+      <table class="members">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('users.name') }}</th>
+            <th scope="col">{{ t('users.email') }}</th>
+            <th scope="col">{{ t('users.role') }}</th>
+            <th scope="col">{{ t('users.status') }}</th>
+            @if (canManage()) {
+              <th scope="col"><span class="visually-hidden">{{ t('users.actions') }}</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (member of members.value() ?? []; track member.id) {
+            <tr>
+              <td>{{ member.firstName }} {{ member.lastName }}</td>
+              <td><span dir="ltr">{{ member.email }}</span></td>
+              <td>{{ language.label('role', member.role) }}</td>
+              <td>
+                <span class="badge" [class.badge-Approved]="!member.isDisabled" [class.badge-Suspended]="member.isDisabled">
+                  {{ t(member.isDisabled ? 'users.disabled' : 'users.active') }}
+                </span>
+              </td>
+              @if (canManage()) {
+                <td>
+                  @if (canToggle(member)) {
+                    <button type="button" class="btn" [class.btn-danger]="!member.isDisabled" [disabled]="busy()" (click)="toggle(member)">
+                      {{ t(member.isDisabled ? 'users.enable' : 'users.disable') }}
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="canManage() ? 5 : 4" class="muted">{{ t('users.empty') }}</td></tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  @if (canManage()) {
+    <section class="card">
+      <h2>{{ t('users.add') }}</h2>
+      @if (assignableRoles().length === 0 && !roles.isLoading()) {
+        <p class="muted">{{ t('users.noRoles') }}</p>
+      } @else {
+        <form class="add" (submit)="add($event)">
+          <div class="field">
+            <label for="first-name">{{ t('users.firstName') }}</label>
+            <input id="first-name" autocomplete="off" maxlength="100" required [value]="firstName()" (input)="firstName.set(inputValue($event))" />
+          </div>
+          <div class="field">
+            <label for="last-name">{{ t('users.lastName') }}</label>
+            <input id="last-name" autocomplete="off" maxlength="100" required [value]="lastName()" (input)="lastName.set(inputValue($event))" />
+          </div>
+          <div class="field">
+            <label for="email">{{ t('users.email') }}</label>
+            <input id="email" type="email" dir="ltr" autocomplete="off" maxlength="254" required [value]="email()" (input)="email.set(inputValue($event))" />
+          </div>
+          <div class="field">
+            <label for="role">{{ t('users.role') }}</label>
+            <select id="role" [value]="role()" (change)="role.set(inputValue($event))">
+              @for (option of assignableRoles(); track option) {
+                <option [value]="option">{{ language.label('role', option) }}</option>
+              }
+            </select>
+          </div>
+          <p class="muted hint">{{ t('users.mfaHint') }}</p>
+          <button type="submit" class="btn btn-primary" [disabled]="!canAdd()">{{ t('users.add') }}</button>
+        </form>
+      }
+    </section>
+  } @else {
+    <p class="muted">{{ t('users.readOnly') }}</p>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+}
+
+<!-- Escape does not close it: the password is shown only once, so it closes only from Done. -->
+<dialog #passwordDialog aria-labelledby="password-title" (cancel)="$event.preventDefault()" (close)="oneTimePassword.set(null)">
+  @if (oneTimePassword(); as shown) {
+    <h2 id="password-title">{{ t('users.created') }}</h2>
+    <p>{{ shown.name }} · <span dir="ltr">{{ shown.email }}</span></p>
+    <p class="label">{{ t('users.oneTimePassword') }}</p>
+    <p class="password" dir="ltr">{{ shown.password }}</p>
+    <p class="muted">{{ t('users.passwordHint') }}</p>
+    <footer class="buttons">
+      <button type="button" class="btn" (click)="copyPassword()">{{ t(copied() ? 'users.copied' : 'users.copy') }}</button>
+      <button type="button" class="btn btn-primary" (click)="closePassword()">{{ t('users.done') }}</button>
+    </footer>
+  }
+</dialog>

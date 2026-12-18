@@ -23,6 +23,12 @@
     <section class="card" aria-live="polite">
       @if (selected(); as organization) {
         <h2>{{ organization.name }}</h2>
+        @if (organization.nameAr) {
+          <p class="name-ar" dir="rtl">{{ organization.nameAr }}</p>
+        }
+        @if (organization.briefDescription) {
+          <p class="brief">{{ organization.briefDescription }}</p>
+        }
         <dl>
           <dt class="label">{{ t('org.type') }}</dt>
           <dd>{{ language.label('type', organization.type) }}</dd>
@@ -34,6 +40,20 @@
           }
           <dt class="label">{{ t('org.parent') }}</dt>
           <dd>{{ parentName() ?? t('org.noParent') }}</dd>
+          @if (organization.description) {
+            <dt class="label">{{ t('org.description') }}</dt>
+            <dd class="prewrap">{{ organization.description }}</dd>
+          }
+          <dt class="label">{{ t('org.hours') }}</dt>
+          <dd>
+            {{ language.label('hours', organization.hours) }}
+            @if (organization.activation) { · {{ organization.activation }} }
+            @if (organization.responseMinutes !== null) { · {{ organization.responseMinutes }} {{ t('org.minutes') }} }
+          </dd>
+          @if (organization.languages.length) {
+            <dt class="label">{{ t('org.languages') }}</dt>
+            <dd>{{ language.list('lang', organization.languages) }}</dd>
+          }
           <dt class="label">{{ t('org.capabilities') }}</dt>
           <dd class="chips">
             @for (capability of organization.capabilities; track capability) {
@@ -58,9 +78,45 @@
           @if (organization.offerings.length) {
             <dt class="label">{{ t('dash.offers') }}</dt>
             <dd>
-              @for (offering of organization.offerings; track offering.capability) {
-                <div>{{ language.label('capability', offering.capability) }}: {{ offering.description }}@if (offering.capacity !== null) { · {{ offering.capacity }} }</div>
+              @for (offering of organization.offerings; track $index) {
+                <div>
+                  <strong>{{ offering.kind ? lookupName(offering.kind) : language.label('capability', offering.capability) }}</strong>: {{ offering.description }}
+                  @if (offering.capacity !== null) { · {{ offering.capacity }} {{ lookupName(offering.unit) }} }
+                </div>
               }
+            </dd>
+          }
+          @if (organization.sites.length) {
+            <dt class="label">{{ t('org.sites') }}</dt>
+            <dd>
+              @for (site of organization.sites; track $index) {
+                <div>{{ site.name }}@if (site.hours) { · {{ site.hours }} }</div>
+              }
+            </dd>
+          }
+          <dt class="label">{{ t('wizard.fieldWork') }}</dt>
+          <dd>
+            @if (organization.fieldWork.inField) {
+              {{ t('org.inFieldYes') }}
+              @for (code of organization.fieldWork.teamTypes; track code) { · {{ lookupName(code) }} }
+              @if (organization.fieldWork.staff !== null) { · {{ organization.fieldWork.staff }} {{ t('org.people') }} }
+              @if (organization.fieldWork.mobileUnits !== null) { · {{ organization.fieldWork.mobileUnits }} {{ t('org.mobileUnits') }} }
+            } @else {
+              {{ t('org.inFieldNo') }}
+            }
+          </dd>
+          @for (extra of [{ key: 'org.adminContact', contact: organization.adminContact }, { key: 'org.escalationContact', contact: organization.escalationContact }]; track extra.key) {
+            @if (extra.contact; as c) {
+              <dt class="label">{{ t($any(extra.key)) }}</dt>
+              <dd>{{ c.name }}<br /><span dir="ltr">{{ c.phone }}</span> · <span dir="ltr">{{ c.email }}</span></dd>
+            }
+          }
+          @if (canManage()) {
+            <dt class="label">{{ t('wizard.permissions') }}</dt>
+            <dd>
+              {{ language.list('module', organization.permissions.modules) }} · {{ language.label('sensitivity', organization.permissions.sensitivity) }}
+              · {{ organization.permissions.maxUsers }} {{ t('org.userAccounts') }}
+              <br />{{ language.list('gov', organization.permissions.regions) }}
             </dd>
           }
           <dt class="label">{{ t('org.registeredAt') }}</dt>
@@ -74,6 +130,14 @@
             }
           </dd>
         </dl>
+        <div class="row-actions start">
+          @if (canManage()) {
+            <a class="btn" [routerLink]="['/organizations', organization.id, 'edit']">{{ t('org.edit') }}</a>
+          }
+          @if (canSeeUsers()) {
+            <a class="btn" routerLink="/users" [queryParams]="{ organizationId: organization.id }">{{ t('org.users') }}</a>
+          }
+        </div>
         @if (canDecide()) {
           @switch (organization.status) {
             @case ('Pending') {

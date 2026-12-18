@@ -68,6 +68,7 @@ public sealed class OrganizationApiTests : IDisposable
         var command = new
         {
             name = "Test Station",
+            briefDescription = "Fire station for the demo.",
             type = "FieldUnit",
             parentId = (Guid?)null,
             capabilities = new[] { "FireAndRescue" },
@@ -87,6 +88,22 @@ public sealed class OrganizationApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(32.22, created!.Latitude);
         Assert.Equal(2, Assert.Single(created.Offerings).Capacity);
+    }
+
+    [Theory]
+    [InlineData("volunteer", "PUT", "/organizations/{0}")]
+    [InlineData("org-admin", "PUT", "/organizations/{0}")]
+    [InlineData("eoc-supervisor", "POST", "/lookups")]
+    [InlineData("org-admin", "PUT", "/lookups/{0}")]
+    [InlineData("citizen", "GET", "/lookups")]
+    public async Task Only_the_platform_side_edits_profiles_and_only_the_system_admin_keeps_lookups(string roles, string method, string path)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(System.Globalization.CultureInfo.InvariantCulture, path, Guid.NewGuid()))
+        {
+            Content = method == "GET" ? null : JsonContent.Create(new { }),
+        };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _host.As(roles).SendAsync(request, Token)).StatusCode);
     }
 
     public void Dispose() => _host.Dispose();

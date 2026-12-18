@@ -31,7 +31,12 @@
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0021",
       "contactEmail": "ops.moh@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "وزارة الصحة",
+      "briefDescription": "Runs public hospitals and primary care, and leads the health response.",
+      "hours": "Always",
+      "activation": "Ministry operations room",
+      "fieldWork": null
     },
     {
       "key": "rafidia",
@@ -55,23 +60,34 @@
         {
           "capability": "HospitalBeds",
           "description": "ER and ICU beds",
-          "capacity": 24
+          "capacity": 24,
+          "kind": "general-beds",
+          "unit": "beds"
         },
         {
           "capability": "Blood",
           "description": "Hospital blood bank units",
-          "capacity": 60
+          "capacity": 60,
+          "kind": "blood-units",
+          "unit": "blood-units"
         },
         {
           "capability": "MedicalEmergency",
           "description": "Emergency department and trauma surgery",
-          "capacity": null
+          "capacity": null,
+          "kind": "emergency-department",
+          "unit": null
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0049",
       "contactEmail": "ops.rafidia@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "مستشفى رفيديا الجراحي",
+      "briefDescription": "Main surgical and trauma hospital for the north of the West Bank.",
+      "hours": "Always",
+      "activation": "Hospital emergency line",
+      "fieldWork": null
     },
     {
       "key": "pmc",
@@ -93,18 +109,27 @@
         {
           "capability": "HospitalBeds",
           "description": "ER, ICU and burns beds",
-          "capacity": 40
+          "capacity": 40,
+          "kind": "general-beds",
+          "unit": "beds"
         },
         {
           "capability": "MedicalEmergency",
           "description": "Emergency department",
-          "capacity": null
+          "capacity": null,
+          "kind": "emergency-department",
+          "unit": null
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0021",
       "contactEmail": "ops.pmc@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "مجمع فلسطين الطبي",
+      "briefDescription": "Largest public hospital in Ramallah, with emergency, intensive care and burns care.",
+      "hours": "Always",
+      "activation": "Hospital emergency line",
+      "fieldWork": null
     },
     {
       "key": "alia",
@@ -125,13 +150,20 @@
         {
           "capability": "HospitalBeds",
           "description": "ER and ICU beds",
-          "capacity": 30
+          "capacity": 30,
+          "kind": "general-beds",
+          "unit": "beds"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0028",
       "contactEmail": "ops.alia@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "مستشفى الخليل الحكومي",
+      "briefDescription": "Main public hospital in Hebron, with emergency and intensive care.",
+      "hours": "Always",
+      "activation": "Hospital emergency line",
+      "fieldWork": null
     },
     {
       "key": "jenin-hosp",
@@ -153,13 +185,20 @@
         {
           "capability": "HospitalBeds",
           "description": "ER and ICU beds",
-          "capacity": 20
+          "capacity": 20,
+          "kind": "general-beds",
+          "unit": "beds"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0070",
       "contactEmail": "ops.jenin-hosp@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "مستشفى جنين الحكومي",
+      "briefDescription": "Public hospital serving Jenin, with emergency and intensive care.",
+      "hours": "Always",
+      "activation": "Hospital emergency line",
+      "fieldWork": null
     },
     {
       "key": "nbb",
@@ -193,13 +232,20 @@
         {
           "capability": "Blood",
           "description": "Red cells, platelets and plasma units",
-          "capacity": 200
+          "capacity": 200,
+          "kind": "blood-units",
+          "unit": "blood-units"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0021",
       "contactEmail": "ops.nbb@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "بنك الدم الوطني",
+      "briefDescription": "Collects, tests and supplies blood to public hospitals.",
+      "hours": "Always",
+      "activation": null,
+      "fieldWork": null
     },
     {
       "key": "prcs",
@@ -234,7 +280,9 @@
         {
           "capability": "AmbulanceTransport",
           "description": "ALS and BLS ambulances (101)",
-          "capacity": 30
+          "capacity": 30,
+          "kind": "als-ambulance",
+          "unit": "ambulances"
         },
         {
           "capability": "MedicalEmergency",
@@ -245,7 +293,17 @@
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0028",
       "contactEmail": "ops.prcs@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "جمعية الهلال الأحمر الفلسطيني",
+      "briefDescription": "National ambulance and emergency medical service.",
+      "hours": "Always",
+      "activation": "Call 101",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "ambulance-crew"
+        ]
+      }
     },
     {
       "key": "prcs-nablus",
@@ -267,13 +325,25 @@
         {
           "capability": "AmbulanceTransport",
           "description": "Ambulances on duty",
-          "capacity": 6
+          "capacity": 6,
+          "kind": null,
+          "unit": "ambulances"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0077",
       "contactEmail": "ops.prcs-nablus@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الهلال الأحمر - إسعاف نابلس",
+      "briefDescription": "PRCS ambulance station for Nablus and nearby villages.",
+      "hours": "Always",
+      "activation": "Call 101",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "ambulance-crew"
+        ]
+      }
     },
     {
       "key": "prcs-hebron",
@@ -294,13 +364,25 @@
         {
           "capability": "AmbulanceTransport",
           "description": "Ambulances on duty",
-          "capacity": 6
+          "capacity": 6,
+          "kind": null,
+          "unit": "ambulances"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0077",
       "contactEmail": "ops.prcs-hebron@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الهلال الأحمر - إسعاف الخليل",
+      "briefDescription": "PRCS ambulance station for Hebron and nearby villages.",
+      "hours": "Always",
+      "activation": "Call 101",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "ambulance-crew"
+        ]
+      }
     },
     {
       "key": "prcs-ramallah",
@@ -322,13 +404,25 @@
         {
           "capability": "AmbulanceTransport",
           "description": "Ambulances on duty",
-          "capacity": 8
+          "capacity": 8,
+          "kind": null,
+          "unit": "ambulances"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0091",
       "contactEmail": "ops.prcs-ramallah@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الهلال الأحمر - إسعاف رام الله",
+      "briefDescription": "PRCS ambulance station for Ramallah, Al-Bireh and nearby villages.",
+      "hours": "Always",
+      "activation": "Call 101",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "ambulance-crew"
+        ]
+      }
     },
     {
       "key": "pcd",
@@ -374,7 +468,18 @@
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0021",
       "contactEmail": "ops.pcd@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الدفاع المدني الفلسطيني",
+      "briefDescription": "National fire, rescue and hazardous materials service.",
+      "hours": "Always",
+      "activation": "Call 102",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "firefighting-crew",
+          "rescue-team"
+        ]
+      }
     },
     {
       "key": "pcd-nablus",
@@ -395,13 +500,26 @@
         {
           "capability": "FireAndRescue",
           "description": "Fire engines and rescue team",
-          "capacity": 5
+          "capacity": 5,
+          "kind": "fire-engine",
+          "unit": "vehicles"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0070",
       "contactEmail": "ops.pcd-nablus@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الدفاع المدني - نابلس",
+      "briefDescription": "Civil Defence fire and rescue station for Nablus.",
+      "hours": "Always",
+      "activation": "Call 102",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "firefighting-crew",
+          "rescue-team"
+        ]
+      }
     },
     {
       "key": "pcd-ramallah",
@@ -422,13 +540,26 @@
         {
           "capability": "FireAndRescue",
           "description": "Fire engines and rescue team",
-          "capacity": 6
+          "capacity": 6,
+          "kind": "fire-engine",
+          "unit": "vehicles"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0084",
       "contactEmail": "ops.pcd-ramallah@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الدفاع المدني - رام الله",
+      "briefDescription": "Civil Defence fire and rescue station for Ramallah and Al-Bireh.",
+      "hours": "Always",
+      "activation": "Call 102",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "firefighting-crew",
+          "rescue-team"
+        ]
+      }
     },
     {
       "key": "pcd-hebron",
@@ -448,13 +579,26 @@
         {
           "capability": "FireAndRescue",
           "description": "Fire engines and rescue team",
-          "capacity": 5
+          "capacity": 5,
+          "kind": "fire-engine",
+          "unit": "vehicles"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0070",
       "contactEmail": "ops.pcd-hebron@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الدفاع المدني - الخليل",
+      "briefDescription": "Civil Defence fire and rescue station for Hebron.",
+      "hours": "Always",
+      "activation": "Call 102",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "firefighting-crew",
+          "rescue-team"
+        ]
+      }
     },
     {
       "key": "nablus-fire",
@@ -473,13 +617,25 @@
         {
           "capability": "FireAndRescue",
           "description": "Municipal fire service inside city limits",
-          "capacity": 3
+          "capacity": 3,
+          "kind": "fire-engine",
+          "unit": "vehicles"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0077",
       "contactEmail": "ops.nablus-fire@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "إطفائية بلدية نابلس",
+      "briefDescription": "Municipal fire service inside Nablus city limits.",
+      "hours": "Always",
+      "activation": "Municipality emergency line",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "firefighting-crew"
+        ]
+      }
     },
     {
       "key": "police",
@@ -513,13 +669,25 @@
         {
           "capability": "RoadAndPolice",
           "description": "Traffic control, scene security and escorts (100)",
-          "capacity": null
+          "capacity": null,
+          "kind": "traffic-control",
+          "unit": null
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0042",
       "contactEmail": "ops.police@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الشرطة الفلسطينية",
+      "briefDescription": "Traffic control, scene security and escorts.",
+      "hours": "Always",
+      "activation": "Call 100",
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "police-patrol"
+        ]
+      }
     },
     {
       "key": "unrwa",
@@ -550,23 +718,39 @@
         {
           "capability": "Shelter",
           "description": "Shelter places in schools",
-          "capacity": 2000
+          "capacity": 2000,
+          "kind": "collective-shelter",
+          "unit": "shelter-places"
         },
         {
           "capability": "Food",
           "description": "Food parcels",
-          "capacity": 3000
+          "capacity": 3000,
+          "kind": "food-parcels",
+          "unit": "parcels"
         },
         {
           "capability": "Water",
           "description": "Drinking water distribution",
-          "capacity": null
+          "capacity": null,
+          "kind": "drinking-water",
+          "unit": null
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0035",
       "contactEmail": "ops.unrwa@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "الأونروا - الضفة الغربية",
+      "briefDescription": "UN agency for Palestine refugees: shelter in schools, food and water.",
+      "hours": "OfficeHours",
+      "activation": null,
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "distribution-team"
+        ]
+      }
     },
     {
       "key": "wfp",
@@ -600,13 +784,25 @@
         {
           "capability": "Food",
           "description": "Food parcels and vouchers",
-          "capacity": 5000
+          "capacity": 5000,
+          "kind": "food-parcels",
+          "unit": "parcels"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0021",
       "contactEmail": "ops.wfp@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "برنامج الأغذية العالمي - فلسطين",
+      "briefDescription": "UN food agency: food parcels and vouchers for families in need.",
+      "hours": "OfficeHours",
+      "activation": null,
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "distribution-team"
+        ]
+      }
     },
     {
       "key": "pwa",
@@ -640,13 +836,25 @@
         {
           "capability": "Water",
           "description": "Water tankers",
-          "capacity": 15
+          "capacity": 15,
+          "kind": "water-trucking",
+          "unit": "vehicles"
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0021",
       "contactEmail": "ops.pwa@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "سلطة المياه الفلسطينية",
+      "briefDescription": "National water authority: water tankers and supply in emergencies.",
+      "hours": "OnCall",
+      "activation": null,
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "distribution-team"
+        ]
+      }
     },
     {
       "key": "animals",
@@ -667,13 +875,25 @@
         {
           "capability": "AnimalRescue",
           "description": "Animal rescue and shelter",
-          "capacity": null
+          "capacity": null,
+          "kind": "animal-rescue",
+          "unit": null
         }
       ],
       "contactName": "Duty officer (demo)",
       "contactPhone": "+970 2 000 0049",
       "contactEmail": "ops.animals@example.org",
-      "registrationNumber": null
+      "registrationNumber": null,
+      "nameAr": "جمعية فلسطين للرفق بالحيوان",
+      "briefDescription": "Rescues and shelters animals in emergencies.",
+      "hours": "OnCall",
+      "activation": null,
+      "fieldWork": {
+        "inField": true,
+        "teamTypes": [
+          "volunteer-team"
+        ]
+      }
     }
   ]
 }

@@ -61,6 +61,8 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?Set KC_BOOTSTRAP_ADMIN_USERNAME in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
       KC_DEV_USER_PASSWORD: ${KC_DEV_USER_PASSWORD:?Set KC_DEV_USER_PASSWORD in .env}
+      # Secret of the identity service's service account, which adds and disables organisation users.
+      KC_IDENTITY_CLIENT_SECRET: ${KC_IDENTITY_CLIENT_SECRET:?Set KC_IDENTITY_CLIENT_SECRET in .env}
       # Browsers and token issuer use localhost:8080; services reach Keycloak as keycloak:8080.
       KC_HOSTNAME: http://localhost:8080
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
@@ -94,6 +96,8 @@ services:
       Kestrel__Endpoints__Http__Url: http://+:5102
       ConnectionStrings__Identity: Host=postgres;Database=medaigency_identity;Username=medaigency_identity;Password=${SERVICE_DB_PASSWORD};Maximum Pool Size=20
       Services__Organizations__Grpc: http://organizations:5111
+      KeycloakAdmin__BaseUrl: http://keycloak:8080
+      KeycloakAdmin__ClientSecret: ${KC_IDENTITY_CLIENT_SECRET}
 
   audit:
     <<: *service

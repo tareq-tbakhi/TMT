@@ -20,5 +20,6 @@ app.UseServiceDefaults();
 
 app.MapGet("/me", (IProfileService profiles, CancellationToken cancellationToken) =>
     profiles.GetMyProfileAsync(cancellationToken));
+app.MapMemberEndpoints();
 
 await app.RunAsync();

@@ -32,7 +32,7 @@ const tiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   template: `<div #host class="map" role="application" [attr.aria-label]="label()"></div>`,
   styles: `
     :host { display: block; }
-    .map { block-size: 100%; min-block-size: 320px; border-radius: var(--radius-card); border: 1px solid var(--color-border); }
+    .map { block-size: 100%; min-block-size: 320px; border-radius: var(--t-radius-md); border: 1px solid var(--t-border); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -85,7 +85,7 @@ export class MapView {
       const isSelected = marker.id === selected;
       L.circleMarker([marker.latitude, marker.longitude], {
         radius: marker.kind === 'incident' ? (isSelected ? 12 : 9) : isSelected ? 9 : 6,
-        color: isSelected ? '#111827' : '#ffffff',
+        color: isSelected ? '#0f1829' : '#ffffff',
         weight: isSelected ? 3 : 1.5,
         fillColor: marker.tone,
         fillOpacity: marker.kind === 'incident' ? 0.9 : 0.75,
@@ -103,7 +103,7 @@ export class MapView {
     if (!this.map) return;
     this.pickLayer.clearLayers();
     if (point) {
-      L.circleMarker([point.latitude, point.longitude], { radius: 10, color: '#111827', weight: 3, fillColor: '#ffffff', fillOpacity: 1 })
+      L.circleMarker([point.latitude, point.longitude], { radius: 10, color: '#0f1829', weight: 3, fillColor: '#ffffff', fillOpacity: 1 })
         .addTo(this.pickLayer);
     }
   }
