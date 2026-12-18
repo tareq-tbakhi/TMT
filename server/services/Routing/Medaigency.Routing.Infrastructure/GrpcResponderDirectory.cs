@@ -17,7 +17,24 @@ internal sealed class GrpcResponderDirectory(OrganizationDirectory.OrganizationD
     private static readonly HybridCacheEntryOptions Entry = new() { Expiration = TimeSpan.FromSeconds(60), LocalCacheExpiration = TimeSpan.FromSeconds(30) };
 
     public async Task<IReadOnlyList<ResponderProfile>> GetApprovedAsync(CancellationToken cancellationToken) =>
-        (await cache.GetOrCreateAsync(CacheKey, client, LoadAsync, Entry, cancellationToken: cancellationToken)).Organizations;
+        (await cache.GetOrCreateAsync(CacheKey, (client, caller: ExecutionContext.Capture()), LoadAsCallerAsync, Entry, cancellationToken: cancellationToken)).Organizations;
+
+    /// <summary>
+    /// HybridCache runs the factory on a pool thread without the request's execution context, where the forwarding client
+    /// finds no token (Organizations then answers 401). Running it in the caller's context forwards the caller's token.
+    /// </summary>
+    private static ValueTask<ApprovedResponders> LoadAsCallerAsync(
+        (OrganizationDirectory.OrganizationDirectoryClient Client, ExecutionContext? Caller) state, CancellationToken cancellationToken)
+    {
+        if (state.Caller is null)
+        {
+            return LoadAsync(state.Client, cancellationToken);
+        }
+
+        ValueTask<ApprovedResponders> load = default;
+        ExecutionContext.Run(state.Caller, _ => load = LoadAsync(state.Client, cancellationToken), null);
+        return load;
+    }
 
     private static async ValueTask<ApprovedResponders> LoadAsync(OrganizationDirectory.OrganizationDirectoryClient client, CancellationToken cancellationToken)
     {
