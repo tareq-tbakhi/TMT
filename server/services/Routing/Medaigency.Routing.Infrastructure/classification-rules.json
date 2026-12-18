@@ -1,0 +1,300 @@
+{
+  "model": "simulation-v1",
+  "note": "Simulated AI: keyword rules in Arabic and English. Replace with the AI service (D2.1) behind IIncidentClassifier.",
+  "types": [
+    {
+      "type": "building-collapse",
+      "severity": "Critical",
+      "capabilities": [
+        "FireAndRescue",
+        "MedicalEmergency",
+        "AmbulanceTransport",
+        "RoadAndPolice"
+      ],
+      "keywords": [
+        "collapse",
+        "collapsed",
+        "rubble",
+        "trapped under",
+        "انهيار",
+        "انهار",
+        "ركام",
+        "سقوط مبنى",
+        "تحت الانقاض"
+      ]
+    },
+    {
+      "type": "hazmat",
+      "severity": "Critical",
+      "capabilities": [
+        "FireAndRescue",
+        "RoadAndPolice",
+        "MedicalEmergency"
+      ],
+      "keywords": [
+        "gas leak",
+        "chemical",
+        "toxic",
+        "explosion",
+        "تسرب غاز",
+        "غاز",
+        "مواد كيميائية",
+        "سام",
+        "انفجار"
+      ]
+    },
+    {
+      "type": "fire",
+      "severity": "High",
+      "capabilities": [
+        "FireAndRescue",
+        "AmbulanceTransport"
+      ],
+      "keywords": [
+        "fire",
+        "smoke",
+        "flames",
+        "burning",
+        "blaze",
+        "حريق",
+        "نار",
+        "دخان",
+        "اشتعال",
+        "تحترق",
+        "يحترق",
+        "لهب"
+      ]
+    },
+    {
+      "type": "road-crash",
+      "severity": "High",
+      "capabilities": [
+        "AmbulanceTransport",
+        "MedicalEmergency",
+        "RoadAndPolice"
+      ],
+      "keywords": [
+        "car accident",
+        "crash",
+        "collision",
+        "run over",
+        "traffic accident",
+        "حادث سير",
+        "حادث طرق",
+        "تصادم",
+        "اصطدام",
+        "دهس",
+        "انقلاب سيارة"
+      ]
+    },
+    {
+      "type": "medical",
+      "severity": "High",
+      "capabilities": [
+        "MedicalEmergency",
+        "AmbulanceTransport",
+        "HospitalBeds"
+      ],
+      "keywords": [
+        "heart attack",
+        "unconscious",
+        "not breathing",
+        "bleeding",
+        "injured",
+        "wounded",
+        "seizure",
+        "labour",
+        "pregnant",
+        "نوبة قلبية",
+        "جلطة",
+        "فاقد الوعي",
+        "لا يتنفس",
+        "نزيف",
+        "مصاب",
+        "جريح",
+        "جرحى",
+        "اصابة",
+        "اغماء",
+        "ولادة",
+        "حامل",
+        "تشنج"
+      ]
+    },
+    {
+      "type": "security",
+      "severity": "High",
+      "capabilities": [
+        "RoadAndPolice",
+        "MedicalEmergency"
+      ],
+      "keywords": [
+        "shooting",
+        "assault",
+        "violence",
+        "settlers",
+        "اطلاق نار",
+        "اعتداء",
+        "هجوم",
+        "مستوطنين",
+        "عنف"
+      ]
+    },
+    {
+      "type": "flood",
+      "severity": "High",
+      "capabilities": [
+        "FireAndRescue",
+        "Shelter",
+        "Food",
+        "Water"
+      ],
+      "keywords": [
+        "flood",
+        "flooding",
+        "flash flood",
+        "water rising",
+        "فيضان",
+        "سيول",
+        "غرق",
+        "مياه الامطار"
+      ]
+    },
+    {
+      "type": "blood-need",
+      "severity": "High",
+      "capabilities": [
+        "Blood"
+      ],
+      "keywords": [
+        "blood needed",
+        "need blood",
+        "blood donation",
+        "blood units",
+        "بحاجة لدم",
+        "تبرع بالدم",
+        "وحدات دم",
+        "دم"
+      ]
+    },
+    {
+      "type": "displacement",
+      "severity": "Medium",
+      "capabilities": [
+        "Shelter",
+        "Food",
+        "Water"
+      ],
+      "keywords": [
+        "displaced",
+        "homeless",
+        "evacuated",
+        "need shelter",
+        "نزوح",
+        "نازحين",
+        "مأوى",
+        "بلا مأوى",
+        "اخلاء"
+      ]
+    },
+    {
+      "type": "water-shortage",
+      "severity": "Medium",
+      "capabilities": [
+        "Water"
+      ],
+      "keywords": [
+        "no water",
+        "water shortage",
+        "drinking water",
+        "انقطاع المياه",
+        "لا يوجد ماء",
+        "مياه الشرب",
+        "عطش"
+      ]
+    },
+    {
+      "type": "food-shortage",
+      "severity": "Medium",
+      "capabilities": [
+        "Food"
+      ],
+      "keywords": [
+        "no food",
+        "food shortage",
+        "hungry",
+        "لا يوجد طعام",
+        "نقص الغذاء",
+        "جوع",
+        "طعام"
+      ]
+    },
+    {
+      "type": "road-closed",
+      "severity": "Medium",
+      "capabilities": [
+        "RoadAndPolice"
+      ],
+      "keywords": [
+        "road closed",
+        "roadblock",
+        "checkpoint closed",
+        "blocked road",
+        "طريق مغلق",
+        "اغلاق الطريق",
+        "حاجز",
+        "اغلاق"
+      ]
+    },
+    {
+      "type": "animal-rescue",
+      "severity": "Low",
+      "capabilities": [
+        "AnimalRescue"
+      ],
+      "keywords": [
+        "animal",
+        "dog",
+        "cat",
+        "livestock",
+        "stray",
+        "حيوان",
+        "كلب",
+        "قطة",
+        "مواشي",
+        "اغنام"
+      ]
+    }
+  ],
+  "severityBoosters": [
+    "children",
+    "child",
+    "trapped",
+    "many",
+    "several",
+    "dead",
+    "killed",
+    "school",
+    "hospital",
+    "اطفال",
+    "طفل",
+    "عالقين",
+    "محاصرين",
+    "عدة",
+    "كثير",
+    "وفاة",
+    "قتلى",
+    "شهيد",
+    "مدرسة",
+    "مستشفى"
+  ],
+  "casualtyWords": [
+    "injured",
+    "wounded",
+    "casualties",
+    "مصاب",
+    "مصابين",
+    "جرحى",
+    "اصابات"
+  ],
+  "massCasualtyThreshold": 5
+}

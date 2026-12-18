@@ -1,0 +1,21 @@
+import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { authInterceptor, provideAuth, withAppInitializerAuthCheck } from 'angular-auth-oidc-client';
+import { routes } from './app.routes';
+import { authConfig } from './core/auth/auth.config';
+import { HttpIncidentsApi, IncidentsApi } from './features/incidents/incidents.api';
+import { HttpOrganizationsApi, OrganizationsApi } from './features/organizations/organizations.api';
+import { HttpProfileApi, ProfileApi } from './features/profile/profile.api';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes, withComponentInputBinding()),
+    provideHttpClient(withInterceptors([authInterceptor()])),
+    provideAuth(authConfig, withAppInitializerAuthCheck()),
+    { provide: OrganizationsApi, useClass: HttpOrganizationsApi },
+    { provide: ProfileApi, useClass: HttpProfileApi },
+    { provide: IncidentsApi, useClass: HttpIncidentsApi },
+  ],
+};

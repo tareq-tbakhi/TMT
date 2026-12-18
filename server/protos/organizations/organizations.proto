@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+option csharp_namespace = "Medaigency.Contracts.Organizations.V1";
+
+package medaigency.organizations.v1;
+
+// Read access to organisations for other services. Callers forward the user's token.
+service OrganizationDirectory {
+  rpc GetOrganization (GetOrganizationRequest) returns (OrganizationReply);
+  // Approved organisations with the profile the incident router needs.
+  rpc ListApproved (ListApprovedRequest) returns (ApprovedOrganizations);
+}
+
+message GetOrganizationRequest {
+  string id = 1;
+}
+
+message OrganizationReply {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+  string parent_id = 4;
+}
+
+message ListApprovedRequest {
+}
+
+message ApprovedOrganizations {
+  repeated ResponderProfile organizations = 1;
+}
+
+message ResponderProfile {
+  string id = 1;
+  string name = 2;
+  string type = 3;
+  repeated string capabilities = 4;
+  repeated string coverage = 5;
+  optional double latitude = 6;
+  optional double longitude = 7;
+  repeated ResponderOffering offerings = 8;
+  string contact_name = 9;
+  string contact_phone = 10;
+}
+
+message ResponderOffering {
+  string capability = 1;
+  string description = 2;
+  optional int32 capacity = 3;
+}

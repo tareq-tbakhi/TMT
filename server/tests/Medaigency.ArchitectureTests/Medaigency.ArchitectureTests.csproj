@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\services\Organizations\Medaigency.Organizations.Api\Medaigency.Organizations.Api.csproj" />
+    <ProjectReference Include="..\..\services\Identity\Medaigency.Identity.Api\Medaigency.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\services\Audit\Medaigency.Audit.Api\Medaigency.Audit.Api.csproj" />
+    <ProjectReference Include="..\..\services\SosIntake\Medaigency.SosIntake.Api\Medaigency.SosIntake.Api.csproj" />
+    <ProjectReference Include="..\..\services\Routing\Medaigency.Routing.Api\Medaigency.Routing.Api.csproj" />
+    <ProjectReference Include="..\..\services\Incidents\Medaigency.Incidents.Api\Medaigency.Incidents.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+</Project>

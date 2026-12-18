@@ -1,0 +1,51 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('approvals.title') }}</h1>
+    <p>{{ t('approvals.subtitle') }}</p>
+  </div>
+</header>
+
+@if (decisions.error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (organizations.error()) {
+  <p class="error" role="alert">{{ t('common.loadError') }}</p>
+} @else if (organizations.hasValue()) {
+  <div class="stack">
+    @for (organization of pending(); track organization.id) {
+      <article class="card">
+        <h2>{{ organization.name }}</h2>
+        <dl>
+          <dt class="label">{{ t('org.type') }}</dt>
+          <dd>{{ language.label('type', organization.type) }}</dd>
+          <dt class="label">{{ t('org.parent') }}</dt>
+          <dd>{{ parentName(organization) }}</dd>
+          <dt class="label">{{ t('org.capabilities') }}</dt>
+          <dd>{{ language.list('capability', organization.capabilities) || t('org.notGiven') }}</dd>
+          <dt class="label">{{ t('org.coverage') }}</dt>
+          <dd>{{ language.list('gov', organization.coverage) }}</dd>
+          <dt class="label">{{ t('org.contact') }}</dt>
+          <dd>
+            {{ organization.contactName }}<br />
+            <span dir="ltr">{{ organization.contactPhone }}</span> · <span dir="ltr">{{ organization.contactEmail }}</span>
+          </dd>
+          <dt class="label">{{ t('org.registrationNumber') }}</dt>
+          <dd>{{ organization.registrationNumber ?? t('org.notGiven') }}</dd>
+          <dt class="label">{{ t('org.registeredAt') }}</dt>
+          <dd>{{ language.date(organization.registeredAt) }}</dd>
+        </dl>
+        <footer class="buttons">
+          <button class="btn btn-danger" type="button" [disabled]="decisions.busy()" (click)="askToReject(organization)">{{ t('org.reject') }}</button>
+          <button class="btn btn-primary" type="button" [disabled]="decisions.busy()" (click)="approve(organization)">{{ t('org.approve') }}</button>
+        </footer>
+      </article>
+    } @empty {
+      <p class="muted">{{ t('approvals.empty') }}</p>
+    }
+  </div>
+} @else {
+  <p class="muted">{{ t('common.loading') }}</p>
+}
+
+<app-reason-dialog [title]="t('org.rejectTitle')" [confirmLabel]="t('org.reject')" (confirmed)="reject($event)" />

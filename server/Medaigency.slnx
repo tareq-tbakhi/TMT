@@ -1,0 +1,57 @@
+<Solution>
+  <Folder Name="/building-blocks/">
+    <Project Path="building-blocks/Medaigency.ServiceDefaults/Medaigency.ServiceDefaults.csproj" />
+    <Project Path="building-blocks/Medaigency.SharedKernel/Medaigency.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/gateway/">
+    <Project Path="gateway/Medaigency.Gateway/Medaigency.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/services/" />
+  <Folder Name="/services/Audit/">
+    <Project Path="services/Audit/Medaigency.Audit.Api/Medaigency.Audit.Api.csproj" />
+    <Project Path="services/Audit/Medaigency.Audit.Application/Medaigency.Audit.Application.csproj" />
+    <Project Path="services/Audit/Medaigency.Audit.Domain/Medaigency.Audit.Domain.csproj" />
+    <Project Path="services/Audit/Medaigency.Audit.Infrastructure/Medaigency.Audit.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/Identity/">
+    <Project Path="services/Identity/Medaigency.Identity.Api/Medaigency.Identity.Api.csproj" />
+    <Project Path="services/Identity/Medaigency.Identity.Application/Medaigency.Identity.Application.csproj" />
+    <Project Path="services/Identity/Medaigency.Identity.Domain/Medaigency.Identity.Domain.csproj" />
+    <Project Path="services/Identity/Medaigency.Identity.Infrastructure/Medaigency.Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/Organizations/">
+    <Project Path="services/Organizations/Medaigency.Organizations.Api/Medaigency.Organizations.Api.csproj" />
+    <Project Path="services/Organizations/Medaigency.Organizations.Application/Medaigency.Organizations.Application.csproj" />
+    <Project Path="services/Organizations/Medaigency.Organizations.Domain/Medaigency.Organizations.Domain.csproj" />
+    <Project Path="services/Organizations/Medaigency.Organizations.Infrastructure/Medaigency.Organizations.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/Routing/">
+    <Project Path="services/Routing/Medaigency.Routing.Api/Medaigency.Routing.Api.csproj" />
+    <Project Path="services/Routing/Medaigency.Routing.Application/Medaigency.Routing.Application.csproj" />
+    <Project Path="services/Routing/Medaigency.Routing.Domain/Medaigency.Routing.Domain.csproj" />
+    <Project Path="services/Routing/Medaigency.Routing.Infrastructure/Medaigency.Routing.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/Incidents/">
+    <Project Path="services/Incidents/Medaigency.Incidents.Api/Medaigency.Incidents.Api.csproj" />
+    <Project Path="services/Incidents/Medaigency.Incidents.Application/Medaigency.Incidents.Application.csproj" />
+    <Project Path="services/Incidents/Medaigency.Incidents.Domain/Medaigency.Incidents.Domain.csproj" />
+    <Project Path="services/Incidents/Medaigency.Incidents.Infrastructure/Medaigency.Incidents.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/SosIntake/">
+    <Project Path="services/SosIntake/Medaigency.SosIntake.Api/Medaigency.SosIntake.Api.csproj" />
+    <Project Path="services/SosIntake/Medaigency.SosIntake.Application/Medaigency.SosIntake.Application.csproj" />
+    <Project Path="services/SosIntake/Medaigency.SosIntake.Domain/Medaigency.SosIntake.Domain.csproj" />
+    <Project Path="services/SosIntake/Medaigency.SosIntake.Infrastructure/Medaigency.SosIntake.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Medaigency.Api.IntegrationTests/Medaigency.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Medaigency.ArchitectureTests/Medaigency.ArchitectureTests.csproj" />
+    <Project Path="tests/Medaigency.Audit.UnitTests/Medaigency.Audit.UnitTests.csproj" />
+    <Project Path="tests/Medaigency.Identity.UnitTests/Medaigency.Identity.UnitTests.csproj" />
+    <Project Path="tests/Medaigency.Organizations.UnitTests/Medaigency.Organizations.UnitTests.csproj" />
+    <Project Path="tests/Medaigency.Incidents.UnitTests/Medaigency.Incidents.UnitTests.csproj" />
+    <Project Path="tests/Medaigency.Routing.UnitTests/Medaigency.Routing.UnitTests.csproj" />
+    <Project Path="tests/Medaigency.ServiceDefaults.UnitTests/Medaigency.ServiceDefaults.UnitTests.csproj" />
+    <Project Path="tests/Medaigency.SosIntake.UnitTests/Medaigency.SosIntake.UnitTests.csproj" />
+  </Folder>
+</Solution>

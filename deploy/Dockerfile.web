@@ -1,0 +1,10 @@
+# Portal for the demo: Angular build served by unprivileged nginx, with /api proxied to the gateway.
+FROM node:22-alpine AS build
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npx ng build
+
+FROM nginxinc/nginx-unprivileged:alpine
+COPY --from=build /src/dist/portal/browser /usr/share/nginx/html

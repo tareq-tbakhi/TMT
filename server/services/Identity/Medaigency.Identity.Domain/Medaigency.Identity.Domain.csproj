@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\building-blocks\Medaigency.SharedKernel\Medaigency.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

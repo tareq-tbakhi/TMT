@@ -1,0 +1,14 @@
+# All MEDAIGENCY back-end services in one image for the demo: one restore and one build instead of seven.
+# Build context: ../server (see compose.yaml). Production images use ../server/Dockerfile, one per service.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet restore Medaigency.slnx
+RUN for service in Organizations Identity Audit SosIntake Routing Incidents; do \
+      dotnet publish services/$service/Medaigency.$service.Api -c Release --no-restore -o /app/$service || exit 1; \
+    done \
+ && dotnet publish gateway/Medaigency.Gateway -c Release --no-restore -o /app/Gateway
+
+# Chiseled image: no shell, no package manager, runs as a non-root user.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
+COPY --from=build /app /app

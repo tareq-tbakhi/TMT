@@ -1,0 +1,28 @@
+<header class="topbar">
+  <a class="brand" routerLink="/">{{ t('app.name') }}</a>
+  <span class="spacer"></span>
+  <button type="button" class="btn" (click)="language.toggle()">{{ t('shell.switchLanguage') }}</button>
+  @if (user.isAuthenticated()) {
+    <a class="user" routerLink="/profile">{{ user.name() }}</a>
+    <button type="button" class="btn btn-link" (click)="user.logout()">{{ t('shell.logout') }}</button>
+  } @else {
+    <button type="button" class="btn btn-primary" (click)="user.login()">{{ t('shell.login') }}</button>
+  }
+</header>
+
+<div class="layout">
+  @if (user.isAuthenticated()) {
+    <nav class="sidenav" [attr.aria-label]="t('shell.navigation')">
+      <a routerLink="/dashboard" routerLinkActive="active">{{ t('nav.dashboard') }}</a>
+      <a routerLink="/organizations" routerLinkActive="active">{{ t('nav.organizations') }}</a>
+      @if (canApprove()) {
+        <a routerLink="/approvals" routerLinkActive="active">{{ t('nav.approvals') }}</a>
+      }
+      <a routerLink="/users" routerLinkActive="active">{{ t('nav.users') }}</a>
+      <a routerLink="/profile" routerLinkActive="active">{{ t('nav.profile') }}</a>
+    </nav>
+  }
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

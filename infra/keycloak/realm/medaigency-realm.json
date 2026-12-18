@@ -1,0 +1,275 @@
+{
+  "realm": "medaigency",
+  "displayName": "MEDAIGENCY",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "organizationsEnabled": true,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 43200,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "passwordPolicy": "length(12) and maxLength(128) and notUsername and notEmail and passwordHistory(5)",
+  "otpPolicyType": "totp",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "citizen",
+        "description": "R01 Citizen: sends SOS, manages own profile and consent"
+      },
+      {
+        "name": "crisis-coordinator",
+        "description": "R02 Crisis Coordinator / Dispatcher: triage and dispatch, confirms AI routing"
+      },
+      {
+        "name": "eoc-supervisor",
+        "description": "R03 EOC Supervisor: approves organisations, offerings, forms, routing rules, public alerts"
+      },
+      {
+        "name": "hospital-coordinator",
+        "description": "R04 Hospital Coordinator: own facility, governorate read"
+      },
+      {
+        "name": "blood-bank-officer",
+        "description": "R05 Blood Bank Officer: own bank"
+      },
+      {
+        "name": "civil-defence-officer",
+        "description": "R06 Civil Defence / Municipal Fire Officer: agency jurisdiction"
+      },
+      {
+        "name": "police-officer",
+        "description": "R07 Police: agency jurisdiction (defaults open, deny by default)"
+      },
+      {
+        "name": "response-crew",
+        "description": "R08 Response Unit Crew: own assignment, registered device"
+      },
+      {
+        "name": "shelter-focal-point",
+        "description": "R09 Shelter Focal Point: own shelters"
+      },
+      {
+        "name": "decision-maker",
+        "description": "R10 Decision Maker: national, aggregated data only"
+      },
+      {
+        "name": "system-admin",
+        "description": "R11 System Administrator (BZU): configuration, no clinical data by default"
+      },
+      {
+        "name": "ethics-reviewer",
+        "description": "R12 Ethics / Data Protection Reviewer: audit and model logs, pseudonymised"
+      },
+      {
+        "name": "volunteer",
+        "description": "R13 Volunteer: task only, never caller phone or medical profile"
+      },
+      {
+        "name": "service-provider-focal-point",
+        "description": "R14 Service Provider Focal Point: own organisation's services, coverage view"
+      },
+      {
+        "name": "org-admin",
+        "description": "Permission bundle: manages users of their own organisation"
+      },
+      {
+        "name": "information-officer",
+        "description": "Permission bundle: publishes verified information for their organisation"
+      }
+    ]
+  },
+  "requiredActions": [
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Configure OTP",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": true,
+      "defaultAction": true,
+      "priority": 10,
+      "config": {}
+    },
+    {
+      "alias": "webauthn-register-passwordless",
+      "name": "Webauthn Register Passwordless",
+      "providerId": "webauthn-register-passwordless",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 20,
+      "config": {}
+    },
+    {
+      "alias": "webauthn-register",
+      "name": "Webauthn Register",
+      "providerId": "webauthn-register",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 30,
+      "config": {}
+    },
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Update Password",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 40,
+      "config": {}
+    },
+    {
+      "alias": "UPDATE_PROFILE",
+      "name": "Update Profile",
+      "providerId": "UPDATE_PROFILE",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 50,
+      "config": {}
+    },
+    {
+      "alias": "VERIFY_EMAIL",
+      "name": "Verify Email",
+      "providerId": "VERIFY_EMAIL",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 60,
+      "config": {}
+    },
+    {
+      "alias": "delete_credential",
+      "name": "Delete Credential",
+      "providerId": "delete_credential",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 70,
+      "config": {}
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "medaigency-portal",
+      "name": "MEDAIGENCY staff portal",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "medaigency-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "medaigency-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "medaigency-mobile",
+      "name": "MEDAIGENCY mobile app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "medaigency://auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "medaigency-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "medaigency-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "medaigency-api",
+      "name": "MEDAIGENCY API (resource server)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": []
+    }
+  ],
+  "organizations": [
+    {
+      "name": "Ministry of Health (dev)",
+      "alias": "moh-dev",
+      "enabled": true,
+      "description": "Development sample",
+      "domains": [
+        {
+          "name": "moh.dev.medaigency.local",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "name": "Civil Defence (dev)",
+      "alias": "civil-defence-dev",
+      "enabled": true,
+      "description": "Development sample",
+      "domains": [
+        {
+          "name": "cd.dev.medaigency.local",
+          "verified": false
+        }
+      ]
+    }
+  ]
+}

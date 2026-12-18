@@ -1,0 +1,177 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('dash.title') }}</h1>
+    <p>{{ t('dash.subtitle') }}</p>
+  </div>
+  @if (canReport()) {
+    <button type="button" class="btn btn-primary actions" (click)="startReport()">{{ t('dash.report') }}</button>
+  }
+</header>
+
+<div class="cop">
+  <section class="card map-card">
+    <app-map-view
+      [markers]="markers()"
+      [selectedId]="selectedId()"
+      [pickable]="panel() === 'report'"
+      [picked]="point()"
+      [label]="t('dash.mapLabel')"
+      (markerSelected)="select($event)"
+      (pointPicked)="point.set($event)"
+    />
+    <p class="legend muted">
+      <span class="dot org"></span> {{ t('dash.legendOrganization') }}
+      <span class="dot Critical"></span> {{ t('severity.Critical') }}
+      <span class="dot High"></span> {{ t('severity.High') }}
+      <span class="dot Medium"></span> {{ t('severity.Medium') }}
+      <span class="dot Low"></span> {{ t('severity.Low') }}
+    </p>
+  </section>
+
+  <section class="card side" aria-live="polite">
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    @if (panel() === 'report') {
+      <h2>{{ t('dash.report') }}</h2>
+      <div class="field">
+        <label for="incident-title">{{ t('dash.reportTitle') }}</label>
+        <input id="incident-title" maxlength="200" [value]="title()" (input)="title.set(inputValue($event))" required />
+      </div>
+      <div class="field">
+        <label for="incident-description">{{ t('dash.reportDescription') }}</label>
+        <textarea id="incident-description" rows="4" maxlength="2000" [value]="description()" (input)="description.set(inputValue($event))" required></textarea>
+      </div>
+      <p class="label">{{ t('dash.location') }}</p>
+      <p>
+        @if (point(); as p) {
+          <span dir="ltr">{{ p.latitude }}, {{ p.longitude }}</span>
+        } @else {
+          <span class="muted">{{ t('dash.pickHint') }}</span>
+        }
+      </p>
+      <footer class="buttons">
+        <button type="button" class="btn" (click)="panel.set('list')">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" [disabled]="!canSubmit()" (click)="submit()">
+          {{ submitting() ? t('dash.routing') : t('dash.sendToRouter') }}
+        </button>
+      </footer>
+    } @else if (detail.value(); as d) {
+      <p><button type="button" class="btn btn-link back" (click)="selectedId.set(null)">{{ t('dash.backToList') }}</button></p>
+      <h2>{{ d.incident.number }} · {{ d.incident.title }}</h2>
+      <p class="chips">
+        <span class="badge sev-{{ d.incident.severity }}">{{ language.label('severity', d.incident.severity) }}</span>
+        <span class="badge badge-{{ d.incident.status }}">{{ language.label('incidentStatus', d.incident.status) }}</span>
+        <span class="badge badge-Pending">{{ incidentType(d.incident.incidentType) }}</span>
+        @if (d.incident.needsReview) {
+          <span class="badge badge-Rejected">{{ t('dash.needsReview') }}</span>
+        }
+      </p>
+      <p>{{ d.incident.description }}</p>
+      <dl>
+        <dt class="label">{{ t('dash.governorate') }}</dt>
+        <dd>{{ language.label('gov', d.incident.governorate) }}</dd>
+        <dt class="label">{{ t('dash.reportedAt') }}</dt>
+        <dd>{{ language.date(d.incident.reportedAt) }}</dd>
+        <dt class="label">{{ t('dash.classifier') }}</dt>
+        <dd>
+          {{ t('dash.simulatedAi') }} ({{ d.incident.model }}) · {{ t('dash.confidence') }} {{ (d.incident.confidence * 100).toFixed(0) }}%
+          @if (router().classification?.matchedTerms?.length) {
+            <br /><span class="muted">{{ t('dash.evidence') }}: {{ router().classification!.matchedTerms.join(', ') }}</span>
+          }
+        </dd>
+      </dl>
+
+      <h3>{{ t('dash.proposals') }}</h3>
+      @for (route of router().routes ?? []; track route.capability) {
+        <div class="route">
+          <p class="label">{{ language.label('capability', route.capability) }}</p>
+          @for (candidate of route.candidates; track candidate.organizationId) {
+            <article class="candidate" [class.requested]="assignmentFor(d.incident, candidate.organizationId, route.capability)?.status === 'Requested'">
+              <div class="row">
+                <strong>{{ candidate.name }}</strong>
+                <span class="score">{{ candidate.score }}</span>
+              </div>
+              @if (candidate.offering) {
+                <p class="muted">{{ candidate.offering }}@if (candidate.capacity !== undefined) { · {{ candidate.capacity }} }</p>
+              }
+              <p class="reasons">
+                @for (r of candidate.reasons; track r.code) {
+                  <span class="chip-text">{{ reason(r.code, r.value) }}</span>
+                }
+              </p>
+              <p class="muted"><span>{{ candidate.contactName }}</span> · <span dir="ltr">{{ candidate.contactPhone }}</span></p>
+              @if (assignmentFor(d.incident, candidate.organizationId, route.capability); as assignment) {
+                @if (assignment.status === 'Requested') {
+                  <span class="badge badge-Approved">{{ t('assignment.Requested') }}</span>
+                } @else if (canCoordinate() && (d.incident.status === 'Open' || d.incident.status === 'Active')) {
+                  <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="request(d.incident, assignment.id)">{{ t('dash.request') }}</button>
+                }
+              }
+            </article>
+          } @empty {
+            <p class="muted">{{ t('dash.noCandidates') }}</p>
+          }
+        </div>
+      } @empty {
+        <p class="muted">{{ t('dash.noRoutes') }}</p>
+      }
+
+      @if (canCoordinate() && (d.incident.status === 'Open' || d.incident.status === 'Active')) {
+        <footer class="buttons">
+          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="askToCancel()">{{ t('dash.cancelIncident') }}</button>
+          <button type="button" class="btn" [disabled]="busy()" (click)="close(d.incident)">{{ t('dash.closeIncident') }}</button>
+        </footer>
+      }
+
+      <details class="json">
+        <summary>{{ t('dash.routerJson') }}</summary>
+        <pre dir="ltr">{{ routerJson() }}</pre>
+      </details>
+    } @else if (selectedOrganization(); as o) {
+      <p><button type="button" class="btn btn-link back" (click)="selectedId.set(null)">{{ t('dash.backToList') }}</button></p>
+      <h2>{{ o.name }}</h2>
+      <p class="muted">{{ language.label('type', o.type) }} · {{ language.list('gov', o.coverage) }}</p>
+      <h3>{{ t('dash.offers') }}</h3>
+      @for (offering of o.offerings; track offering.capability) {
+        <p>
+          <strong>{{ language.label('capability', offering.capability) }}:</strong> {{ offering.description }}
+          @if (offering.capacity !== null) { · {{ offering.capacity }} }
+        </p>
+      } @empty {
+        <p class="muted">{{ language.list('capability', o.capabilities) }}</p>
+      }
+      <p class="muted"><span>{{ o.contactName }}</span> · <span dir="ltr">{{ o.contactPhone }}</span> · <span dir="ltr">{{ o.contactEmail }}</span></p>
+      <h3>{{ t('dash.organizationIncidents') }}</h3>
+      @for (incident of organizationIncidents(); track incident.id) {
+        <button type="button" class="incident-row" (click)="select(incident.id)">
+          <span class="dot {{ incident.severity }}"></span>
+          <span>{{ incident.number }} · {{ incident.title }}</span>
+          <span class="badge badge-{{ incident.status }}">{{ language.label('incidentStatus', incident.status) }}</span>
+        </button>
+      } @empty {
+        <p class="muted">{{ t('dash.noIncidents') }}</p>
+      }
+    } @else {
+      <h2>{{ t('dash.latest') }}</h2>
+      @if (incidents.error()) {
+        <p class="error" role="alert">{{ t('common.loadError') }}</p>
+      } @else if (incidents.hasValue()) {
+        @for (incident of incidents.value(); track incident.id) {
+          <button type="button" class="incident-row" (click)="select(incident.id)">
+            <span class="dot {{ incident.severity }}"></span>
+            <span>{{ incident.number }} · {{ incident.title }}</span>
+            <span class="badge badge-{{ incident.status }}">{{ language.label('incidentStatus', incident.status) }}</span>
+          </button>
+        } @empty {
+          <p class="muted">{{ t('dash.noIncidents') }}</p>
+        }
+      } @else {
+        <p class="muted">{{ t('common.loading') }}</p>
+      }
+    }
+  </section>
+</div>
+
+<app-reason-dialog [title]="t('dash.cancelTitle')" [confirmLabel]="t('dash.cancelIncident')" (confirmed)="cancel($event)" />

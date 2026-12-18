@@ -1,0 +1,313 @@
+{
+  "realm": "medaigency",
+  "users": [
+    {
+      "username": "dev-citizen",
+      "enabled": true,
+      "email": "citizen@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Citizen",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "citizen"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-crisis-coordinator",
+      "enabled": true,
+      "email": "crisis-coordinator@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Crisis Coordinator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "crisis-coordinator"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-eoc-supervisor",
+      "enabled": true,
+      "email": "eoc-supervisor@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Eoc Supervisor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "eoc-supervisor"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-hospital-coordinator",
+      "enabled": true,
+      "email": "hospital-coordinator@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Hospital Coordinator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "hospital-coordinator"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-blood-bank-officer",
+      "enabled": true,
+      "email": "blood-bank-officer@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Blood Bank Officer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "blood-bank-officer"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-civil-defence-officer",
+      "enabled": true,
+      "email": "civil-defence-officer@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Civil Defence Officer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "civil-defence-officer"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-police-officer",
+      "enabled": true,
+      "email": "police-officer@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Police Officer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "police-officer"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-response-crew",
+      "enabled": true,
+      "email": "response-crew@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Response Crew",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "response-crew"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-shelter-focal-point",
+      "enabled": true,
+      "email": "shelter-focal-point@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Shelter Focal Point",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "shelter-focal-point"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-decision-maker",
+      "enabled": true,
+      "email": "decision-maker@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Decision Maker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "decision-maker"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-system-admin",
+      "enabled": true,
+      "email": "system-admin@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "System Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "system-admin"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-ethics-reviewer",
+      "enabled": true,
+      "email": "ethics-reviewer@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Ethics Reviewer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "ethics-reviewer"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-volunteer",
+      "enabled": true,
+      "email": "volunteer@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Volunteer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "volunteer"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    },
+    {
+      "username": "dev-service-provider-focal-point",
+      "enabled": true,
+      "email": "service-provider-focal-point@dev.medaigency.local",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Service Provider Focal Point",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEV_USER_PASSWORD}",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "service-provider-focal-point"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD",
+        "CONFIGURE_TOTP"
+      ]
+    }
+  ]
+}

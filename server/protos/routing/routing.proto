@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+option csharp_namespace = "Medaigency.Contracts.Routing.V1";
+
+package medaigency.routing.v1;
+
+// Classifies an incident report and proposes organisations per needed capability. Callers forward the user's token.
+service IncidentRouting {
+  rpc Route (RouteRequest) returns (RouteReply);
+}
+
+message RouteRequest {
+  string text = 1;
+  double latitude = 2;
+  double longitude = 3;
+}
+
+message RouteReply {
+  Classification classification = 1;
+  string governorate = 2;
+  repeated CapabilityRoute routes = 3;
+}
+
+message Classification {
+  string incident_type = 1;
+  string severity = 2;
+  repeated string needed_capabilities = 3;
+  double confidence = 4;
+  repeated string matched_terms = 5;
+  bool needs_review = 6;
+  string model = 7;
+}
+
+message CapabilityRoute {
+  string capability = 1;
+  repeated Candidate candidates = 2;
+}
+
+message Candidate {
+  string organization_id = 1;
+  string name = 2;
+  string type = 3;
+  int32 score = 4;
+  optional double distance_km = 5;
+  bool covers_area = 6;
+  string offering = 7;
+  optional int32 capacity = 8;
+  string contact_name = 9;
+  string contact_phone = 10;
+  repeated Reason reasons = 11;
+}
+
+message Reason {
+  string code = 1;
+  string value = 2;
+}

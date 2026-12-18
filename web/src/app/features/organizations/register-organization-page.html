@@ -1,0 +1,146 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('org.register') }}</h1>
+    <p>{{ t('wizard.pendingNote') }}</p>
+  </div>
+</header>
+
+<section class="card wizard">
+  <p class="label">{{ t('wizard.step') }} {{ step() + 1 }} {{ t('wizard.of') }} {{ steps.length }}</p>
+  <div class="progress" role="progressbar" [attr.aria-valuenow]="step() + 1" aria-valuemin="1" [attr.aria-valuemax]="steps.length">
+    <span [style.inline-size.%]="((step() + 1) / steps.length) * 100"></span>
+  </div>
+  <h2>{{ t(steps[step()]) }}</h2>
+
+  @switch (step()) {
+    @case (0) {
+      <div class="field">
+        <label for="name">{{ t('org.name') }}</label>
+        <input id="name" maxlength="200" [value]="name()" (input)="name.set(inputValue($event))" required />
+      </div>
+      <div class="field">
+        <label for="type">{{ t('org.type') }}</label>
+        <select id="type" (change)="setType($event)">
+          @for (option of types; track option) {
+            <option [value]="option" [selected]="option === type()">{{ language.label('type', option) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="parent">{{ t('org.parent') }}</label>
+        <select id="parent" (change)="parentId.set(inputValue($event) || null)">
+          <option value="">{{ t('org.noParent') }}</option>
+          @for (parent of approvedParents.value() ?? []; track parent.id) {
+            <option [value]="parent.id" [selected]="parent.id === parentId()">{{ parent.name }}</option>
+          }
+        </select>
+      </div>
+      <p class="label">{{ t('org.location') }}</p>
+      <p class="muted">
+        @if (location(); as l) {
+          <span dir="ltr">{{ l.latitude }}, {{ l.longitude }}</span>
+        } @else {
+          {{ t('wizard.locationHint') }}
+        }
+      </p>
+      <app-map-view class="pick-map" [pickable]="true" [picked]="location()" [label]="t('org.location')" (pointPicked)="location.set($event)" />
+    }
+    @case (1) {
+      <div class="chips">
+        @for (capability of capabilityOptions; track capability) {
+          <button type="button" class="chip" [attr.aria-pressed]="selectedCapabilities().has(capability)" (click)="toggle(selectedCapabilities, capability)">
+            {{ language.label('capability', capability) }}
+          </button>
+        }
+      </div>
+      @for (capability of selectedCapabilities(); track capability) {
+        <fieldset class="offering">
+          <legend>{{ language.label('capability', capability) }}</legend>
+          <div class="field">
+            <label [for]="'offer-' + capability">{{ t('org.offeringDescription') }}</label>
+            <input [id]="'offer-' + capability" maxlength="200" [value]="offering(capability).description" (input)="setOffering(capability, 'description', $event)" />
+          </div>
+          <div class="field">
+            <label [for]="'capacity-' + capability">{{ t('org.capacity') }}</label>
+            <input [id]="'capacity-' + capability" inputmode="numeric" dir="ltr" maxlength="7" [value]="offering(capability).capacity" (input)="setOffering(capability, 'capacity', $event)" />
+          </div>
+        </fieldset>
+      }
+    }
+    @case (2) {
+      <div class="chips">
+        <button type="button" class="chip" (click)="selectAllGovernorates()">{{ t('wizard.selectAll') }}</button>
+        @for (code of governorateOptions; track code) {
+          <button type="button" class="chip" [attr.aria-pressed]="coverage().has(code)" (click)="toggle(coverage, code)">
+            {{ language.label('gov', code) }}
+          </button>
+        }
+      </div>
+    }
+    @case (3) {
+      <div class="field">
+        <label for="contact-name">{{ t('org.contactName') }}</label>
+        <input id="contact-name" maxlength="200" autocomplete="name" [value]="contactName()" (input)="contactName.set(inputValue($event))" required />
+      </div>
+      <div class="field">
+        <label for="contact-phone">{{ t('org.contactPhone') }}</label>
+        <input id="contact-phone" type="tel" dir="ltr" maxlength="32" autocomplete="tel" [value]="contactPhone()" (input)="contactPhone.set(inputValue($event))" required />
+      </div>
+      <div class="field">
+        <label for="contact-email">{{ t('org.contactEmail') }}</label>
+        <input id="contact-email" type="email" dir="ltr" maxlength="254" autocomplete="email" [value]="contactEmail()" (input)="contactEmail.set(inputValue($event))" required />
+      </div>
+      <div class="field">
+        <label for="registration-number">{{ t('org.registrationNumber') }}</label>
+        <input id="registration-number" maxlength="64" aria-describedby="registration-hint" [value]="registrationNumber()" (input)="registrationNumber.set(inputValue($event))" />
+        <span id="registration-hint" class="muted">{{ t('wizard.registrationHint') }}</span>
+      </div>
+    }
+    @case (4) {
+      <dl>
+        <dt class="label">{{ t('org.name') }}</dt>
+        <dd>{{ name() }}</dd>
+        <dt class="label">{{ t('org.type') }}</dt>
+        <dd>{{ language.label('type', type()) }}</dd>
+        <dt class="label">{{ t('org.parent') }}</dt>
+        <dd>{{ parentName() }}</dd>
+        <dt class="label">{{ t('org.capabilities') }}</dt>
+        <dd>{{ language.list('capability', selectedCapabilities()) }}</dd>
+        <dt class="label">{{ t('org.coverage') }}</dt>
+        <dd>{{ language.list('gov', coverage()) }}</dd>
+        <dt class="label">{{ t('org.contact') }}</dt>
+        <dd>{{ contactName() }}<br /><span dir="ltr">{{ contactPhone() }}</span> · <span dir="ltr">{{ contactEmail() }}</span></dd>
+        <dt class="label">{{ t('org.registrationNumber') }}</dt>
+        <dd>{{ registrationNumber() || t('org.notGiven') }}</dd>
+        <dt class="label">{{ t('org.location') }}</dt>
+        <dd>
+          @if (location(); as l) {
+            <span dir="ltr">{{ l.latitude }}, {{ l.longitude }}</span>
+          } @else {
+            {{ t('org.notGiven') }}
+          }
+        </dd>
+      </dl>
+      @if (selectedCapabilities().size === 0) {
+        <p class="warning" role="note">{{ t('wizard.noCapabilities') }}</p>
+      }
+    }
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <footer class="buttons">
+    @if (step() === 0) {
+      <a class="btn" routerLink="/organizations">{{ t('common.cancel') }}</a>
+    } @else {
+      <button type="button" class="btn" (click)="step.set(step() - 1)">{{ t('common.back') }}</button>
+    }
+    @if (step() < steps.length - 1) {
+      <button type="button" class="btn btn-primary" [disabled]="!canContinue()" (click)="step.set(step() + 1)">{{ t('common.next') }}</button>
+    } @else {
+      <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="submit()">{{ t('wizard.submit') }}</button>
+    }
+  </footer>
+</section>

@@ -1,0 +1,124 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('org.title') }}</h1>
+    <p>{{ t('org.subtitle') }}</p>
+  </div>
+  @if (canManage()) {
+    <a class="btn btn-primary actions" routerLink="/organizations/new">{{ t('org.register') }}</a>
+  }
+</header>
+
+@if (organizations.error()) {
+  <p class="error" role="alert">{{ t('common.loadError') }}</p>
+} @else if (organizations.hasValue()) {
+  <div class="split">
+    <section class="card" [attr.aria-label]="t('org.title')">
+      @if (tree().length === 0) {
+        <p class="muted">{{ t('org.empty') }}</p>
+      } @else {
+        <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: tree() }" />
+      }
+    </section>
+
+    <section class="card" aria-live="polite">
+      @if (selected(); as organization) {
+        <h2>{{ organization.name }}</h2>
+        <dl>
+          <dt class="label">{{ t('org.type') }}</dt>
+          <dd>{{ language.label('type', organization.type) }}</dd>
+          <dt class="label">{{ t('org.status') }}</dt>
+          <dd><span class="badge badge-{{ organization.status }}">{{ language.label('status', organization.status) }}</span></dd>
+          @if (organization.statusReason) {
+            <dt class="label">{{ t('org.statusReason') }}</dt>
+            <dd>{{ organization.statusReason }}</dd>
+          }
+          <dt class="label">{{ t('org.parent') }}</dt>
+          <dd>{{ parentName() ?? t('org.noParent') }}</dd>
+          <dt class="label">{{ t('org.capabilities') }}</dt>
+          <dd class="chips">
+            @for (capability of organization.capabilities; track capability) {
+              <span class="badge badge-Approved">{{ language.label('capability', capability) }}</span>
+            }
+          </dd>
+          <dt class="label">{{ t('org.coverage') }}</dt>
+          <dd>{{ language.list('gov', organization.coverage) }}</dd>
+          <dt class="label">{{ t('org.contact') }}</dt>
+          <dd>
+            {{ organization.contactName }}<br />
+            <span dir="ltr">{{ organization.contactPhone }}</span> · <span dir="ltr">{{ organization.contactEmail }}</span>
+          </dd>
+          <dt class="label">{{ t('org.location') }}</dt>
+          <dd>
+            @if (organization.latitude !== null && organization.longitude !== null) {
+              <span dir="ltr">{{ organization.latitude }}, {{ organization.longitude }}</span>
+            } @else {
+              <span class="muted">{{ t('reason.no-location') }}</span>
+            }
+          </dd>
+          @if (organization.offerings.length) {
+            <dt class="label">{{ t('dash.offers') }}</dt>
+            <dd>
+              @for (offering of organization.offerings; track offering.capability) {
+                <div>{{ language.label('capability', offering.capability) }}: {{ offering.description }}@if (offering.capacity !== null) { · {{ offering.capacity }} }</div>
+              }
+            </dd>
+          }
+          <dt class="label">{{ t('org.registeredAt') }}</dt>
+          <dd>{{ language.date(organization.registeredAt) }}</dd>
+          <dt class="label">{{ t('org.incidents') }}</dt>
+          <dd>
+            @for (incident of organizationIncidents.value() ?? []; track incident.id) {
+              <div><a routerLink="/dashboard">{{ incident.number }}</a> · {{ incident.title }} · {{ language.label('incidentStatus', incident.status) }}</div>
+            } @empty {
+              <span class="muted">{{ t('dash.noIncidents') }}</span>
+            }
+          </dd>
+        </dl>
+        @if (canDecide()) {
+          @switch (organization.status) {
+            @case ('Pending') {
+              <button class="btn btn-primary" type="button" [disabled]="decisions.busy()" (click)="decide('approve')">{{ t('org.approve') }}</button>
+            }
+            @case ('Approved') {
+              <button class="btn btn-danger" type="button" [disabled]="decisions.busy()" (click)="askToSuspend()">{{ t('org.suspend') }}</button>
+            }
+            @case ('Suspended') {
+              <button class="btn btn-primary" type="button" [disabled]="decisions.busy()" (click)="decide('reinstate')">{{ t('org.reinstate') }}</button>
+            }
+          }
+        }
+        @if (decisions.error(); as message) {
+          <p class="error" role="alert">{{ message }}</p>
+        }
+      } @else {
+        <p class="muted">{{ t('org.selectHint') }}</p>
+      }
+    </section>
+  </div>
+} @else {
+  <p class="muted">{{ t('common.loading') }}</p>
+}
+
+<app-reason-dialog [title]="t('org.suspendTitle')" [confirmLabel]="t('org.suspend')" (confirmed)="decide('suspend', $event)" />
+
+<ng-template #branch let-nodes>
+  <ul class="tree">
+    @for (node of nodes; track node.organization.id) {
+      <li>
+        <button
+          type="button"
+          class="node"
+          [class.active]="selectedId() === node.organization.id"
+          (click)="selectedId.set(node.organization.id); decisions.error.set(null)"
+        >
+          <span>{{ node.organization.name }}</span>
+          <span class="muted">{{ language.label('type', node.organization.type) }}</span>
+          <span class="badge badge-{{ node.organization.status }}">{{ language.label('status', node.organization.status) }}</span>
+        </button>
+        @if (node.children.length) {
+          <ng-container [ngTemplateOutlet]="branch" [ngTemplateOutletContext]="{ $implicit: node.children }" />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>
