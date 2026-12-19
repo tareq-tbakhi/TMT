@@ -17,6 +17,8 @@ public static class DependencyInjection
         services.AddDbContextPool<IdentityServiceDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<IdentityServiceDbContext>());
         services.AddScoped<IUserProfileRepository, UserProfileRepository>();
+        services.AddScoped<IFieldTeamRepository, FieldTeamRepository>();
+        services.AddHostedService<AccountExpiryJob>();
         services.AddScoped<IOrganizationDirectory, GrpcOrganizationDirectory>();
         services.AddForwardingGrpcClient<OrganizationDirectory.OrganizationDirectoryClient>(configuration, "Services:Organizations:Grpc");
 

@@ -12,9 +12,24 @@ export interface Member {
   role: string;
   isDisabled: boolean;
   createdAt: string;
+  teamId: string | null;
+  /** Skill lookup codes. */
+  skills: string[];
+  phone: string | null;
+  /** Last day the account may be used (yyyy-mm-dd); required for volunteers. */
+  accessUntil: string | null;
 }
 
-export interface AddMember {
+/** What an admin sets on a member: role, field team, skills, phone and end date. */
+export interface MemberDetails {
+  role: string;
+  teamId: string | null;
+  skills: string[];
+  phone: string | null;
+  accessUntil: string | null;
+}
+
+export interface AddMember extends Partial<MemberDetails> {
   organizationId: string;
   email: string;
   firstName: string;
@@ -34,6 +49,9 @@ export abstract class UsersApi {
   abstract assignableRoles(organizationId: string): Observable<string[]>;
   abstract add(command: AddMember): Observable<AddedMember>;
   abstract setDisabled(id: string, disabled: boolean): Observable<void>;
+  abstract update(id: string, details: MemberDetails): Observable<Member>;
+  /** A new one-time password; the old password and authenticator stop working. */
+  abstract resetSignIn(id: string): Observable<{ temporaryPassword: string }>;
 }
 
 @Injectable()
@@ -55,5 +73,13 @@ export class HttpUsersApi extends UsersApi {
 
   setDisabled(id: string, disabled: boolean): Observable<void> {
     return this.http.post<void>(`${this.url}/${encodeURIComponent(id)}/${disabled ? 'disable' : 'enable'}`, null);
+  }
+
+  update(id: string, details: MemberDetails): Observable<Member> {
+    return this.http.put<Member>(`${this.url}/${encodeURIComponent(id)}`, details);
+  }
+
+  resetSignIn(id: string): Observable<{ temporaryPassword: string }> {
+    return this.http.post<{ temporaryPassword: string }>(`${this.url}/${encodeURIComponent(id)}/reset-sign-in`, null);
   }
 }

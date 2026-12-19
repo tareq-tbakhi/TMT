@@ -120,6 +120,9 @@ a { color: var(--t-link); }
 .badge-Active { background: var(--t-info-soft); color: var(--t-on-info-soft); }
 .badge-Cancelled { background: var(--t-surface-2); color: var(--t-ink-muted); }
 .badge-Suspended, .badge-Rejected { background: var(--t-danger-soft); color: var(--t-on-danger-soft); }
+.badge-team-Available { background: var(--t-success-soft); color: var(--t-on-success-soft); }
+.badge-team-Deployed { background: var(--t-warning-soft); color: var(--t-on-warning-soft); }
+.badge-team-OffDuty { background: var(--t-surface-2); color: var(--t-ink-muted); }
 .sev-Critical { background: var(--t-sev-critical-soft); color: var(--t-on-sev-critical-soft); }
 .sev-High { background: var(--t-sev-high-soft); color: var(--t-on-sev-high-soft); }
 .sev-Medium { background: var(--t-sev-medium-soft); color: var(--t-on-sev-medium-soft); }
@@ -160,4 +163,7 @@ dialog h2 { margin-block-start: 0; }
 .row-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 var(--space-4); align-items: end; }
 .add .hint, .add > button { grid-column: 1 / -1; justify-self: start; }
+.add > .buttons, .add > .group { grid-column: 1 / -1; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.section-title { margin-block: var(--space-6) var(--space-3); font-size: 1.1rem; }

@@ -1,0 +1,102 @@
+<section class="card" aria-labelledby="teams-title">
+  <div class="section-head">
+    <h2 id="teams-title">{{ t('teams.title') }}</h2>
+    @if (canManage() && !form() && teamTypes().length) {
+      <button type="button" class="btn" (click)="start()">{{ t('teams.add') }}</button>
+    }
+  </div>
+
+  @if (teams().length) {
+    <table class="members">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('teams.name') }}</th>
+          <th scope="col">{{ t('teams.type') }}</th>
+          <th scope="col">{{ t('teams.area') }}</th>
+          <th scope="col">{{ t('teams.leader') }}</th>
+          <th scope="col">{{ t('teams.members') }}</th>
+          <th scope="col">{{ t('teams.status') }}</th>
+          @if (canManage()) {
+            <th scope="col"><span class="visually-hidden">{{ t('users.actions') }}</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (team of teams(); track team.id) {
+          <tr>
+            <td>{{ team.name }}</td>
+            <td>{{ typeName(team.type) }}</td>
+            <td>{{ language.label('gov', team.area) }}</td>
+            <td>{{ leaderName(team.leaderId) }}</td>
+            <td>{{ team.members }}</td>
+            <td><span class="badge badge-team-{{ team.status }}">{{ language.label('teamStatus', team.status) }}</span></td>
+            @if (canManage()) {
+              <td>
+                <div class="row-actions">
+                  <button type="button" class="btn" [disabled]="busy()" (click)="start(team)">{{ t('users.edit') }}</button>
+                  @if (team.members === 0) {
+                    <button type="button" class="btn btn-link" [disabled]="busy()" (click)="remove(team)">{{ t('teams.remove') }}</button>
+                  }
+                </div>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else if (!teamTypes().length) {
+    <p class="muted">{{ t('teams.noTypes') }}</p>
+  } @else {
+    <p class="muted">{{ t('teams.empty') }}</p>
+  }
+
+  @if (form(); as f) {
+    <form class="add" (submit)="save($event)">
+      <div class="field">
+        <label for="team-name">{{ t('teams.name') }}</label>
+        <input id="team-name" maxlength="100" required autocomplete="off" [value]="f.name" (input)="set('name', $event)" />
+      </div>
+      <div class="field">
+        <label for="team-type">{{ t('teams.type') }}</label>
+        <select id="team-type" (change)="set('type', $event)">
+          @for (code of teamTypes(); track code) {
+            <option [value]="code" [selected]="code === f.type">{{ typeName(code) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="team-area">{{ t('teams.area') }}</label>
+        <select id="team-area" (change)="set('area', $event)">
+          @for (code of coverage(); track code) {
+            <option [value]="code" [selected]="code === f.area">{{ language.label('gov', code) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="team-leader">{{ t('teams.leader') }}</label>
+        <select id="team-leader" (change)="set('leaderId', $event)">
+          <option value="" [selected]="!f.leaderId">{{ t('teams.noLeader') }}</option>
+          @for (member of activeMembers(); track member.id) {
+            <option [value]="member.id" [selected]="member.id === f.leaderId">{{ member.firstName }} {{ member.lastName }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="team-status">{{ t('teams.status') }}</label>
+        <select id="team-status" (change)="set('status', $event)">
+          @for (status of statuses; track status) {
+            <option [value]="status" [selected]="status === f.status">{{ language.label('teamStatus', status) }}</option>
+          }
+        </select>
+      </div>
+      <div class="buttons">
+        <button type="button" class="btn" (click)="form.set(null)">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="!canSave()">{{ t(f.id ? 'teams.save' : 'teams.add') }}</button>
+      </div>
+    </form>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+</section>

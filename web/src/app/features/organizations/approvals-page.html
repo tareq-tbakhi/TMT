@@ -15,7 +15,8 @@
   <div class="stack">
     @for (organization of pending(); track organization.id) {
       <article class="card">
-        <h2>{{ organization.name }}</h2>
+        <h2>{{ organization.name }}@if (organization.nameAr) { · <span dir="rtl">{{ organization.nameAr }}</span> }</h2>
+        <p>{{ organization.briefDescription }}</p>
         <dl>
           <dt class="label">{{ t('org.type') }}</dt>
           <dd>{{ language.label('type', organization.type) }}</dd>
@@ -44,8 +45,51 @@
       <p class="muted">{{ t('approvals.empty') }}</p>
     }
   </div>
+  <h2 class="section-title">{{ t('approvals.changes') }}</h2>
+  <div class="stack">
+    @for (organization of changes(); track organization.id) {
+      @let d = diffs().get(organization.id)!;
+      @let asked = organization.pendingChange!;
+      <article class="card">
+        <h2>{{ organization.name }}</h2>
+        <p class="muted">{{ t('approvals.requestedAt') }} {{ language.date(organization.pendingChange!.requestedAt) }}</p>
+        <dl>
+          @if (d.added.length) {
+            <dt class="label">{{ t('approvals.servicesAdded') }}</dt>
+            <dd>@for (s of d.added; track $index) { <div>{{ s }}</div> }</dd>
+          }
+          @if (d.removed.length) {
+            <dt class="label">{{ t('approvals.servicesRemoved') }}</dt>
+            <dd>@for (s of d.removed; track $index) { <div>{{ s }}</div> }</dd>
+          }
+          @if (d.addedGov.length) {
+            <dt class="label">{{ t('approvals.coverageAdded') }}</dt>
+            <dd>{{ language.list('gov', d.addedGov) }}</dd>
+          }
+          @if (d.removedGov.length) {
+            <dt class="label">{{ t('approvals.coverageRemoved') }}</dt>
+            <dd>{{ language.list('gov', d.removedGov) }}</dd>
+          }
+          @if (asked.permissions; as p) {
+            <dt class="label">{{ t('approvals.permissionsAsked') }}</dt>
+            <dd>
+              {{ language.list('module', p.modules) }} · {{ language.label('sensitivity', p.sensitivity) }} · {{ p.maxUsers }} {{ t('org.userAccounts') }}
+              <br />{{ language.list('gov', p.regions) }}
+            </dd>
+          }
+        </dl>
+        <footer class="buttons">
+          <button class="btn btn-danger" type="button" [disabled]="changeBusy()" (click)="askToRejectChange(organization)">{{ t('org.reject') }}</button>
+          <button class="btn btn-primary" type="button" [disabled]="changeBusy()" (click)="approveChange(organization)">{{ t('approvals.approveChange') }}</button>
+        </footer>
+      </article>
+    } @empty {
+      <p class="muted">{{ t('approvals.noChanges') }}</p>
+    }
+  </div>
 } @else {
   <p class="muted">{{ t('common.loading') }}</p>
 }
 
-<app-reason-dialog [title]="t('org.rejectTitle')" [confirmLabel]="t('org.reject')" (confirmed)="reject($event)" />
+<app-reason-dialog #rejectDialog [title]="t('org.rejectTitle')" [confirmLabel]="t('org.reject')" (confirmed)="reject($event)" />
+<app-reason-dialog #rejectChangeDialog [title]="t('approvals.rejectChangeTitle')" [confirmLabel]="t('org.reject')" (confirmed)="rejectChange($event)" />

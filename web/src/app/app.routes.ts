@@ -28,6 +28,17 @@ export const routes: Routes = [
     loadComponent: () => import('./features/organizations/register-organization-page').then((m) => m.RegisterOrganizationPage),
   },
   {
+    path: 'my-organization',
+    canActivate: [autoLoginPartialRoutesGuard, roleGuard([Roles.orgAdmin])],
+    loadComponent: () => import('./features/my-organization/my-organization-page').then((m) => m.MyOrganizationPage),
+  },
+  {
+    path: 'my-organization/:id/edit',
+    canActivate: [autoLoginPartialRoutesGuard, roleGuard([Roles.orgAdmin])],
+    data: { mode: 'own' },
+    loadComponent: () => import('./features/organizations/register-organization-page').then((m) => m.RegisterOrganizationPage),
+  },
+  {
     path: 'lookups',
     canActivate: [autoLoginPartialRoutesGuard, roleGuard(lookupKeepers)],
     loadComponent: () => import('./features/lookups/lookups-page').then((m) => m.LookupsPage),

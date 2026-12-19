@@ -34,6 +34,11 @@ internal sealed class FakeProfiles : IUserProfileRepository, IUnitOfWork
     public Task<int> CountByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken) =>
         Task.FromResult(Items.Count(p => p.OrganizationId == organizationId));
 
+    public Task<IReadOnlyList<UserProfile>> ListExpiredAsync(DateOnly today, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<UserProfile>>([.. Items.Where(p => p.AccessUntil < today && !p.IsDisabled).Take(limit)]);
+
+    public Task<bool> AnyInTeamAsync(Guid teamId, CancellationToken cancellationToken) => Task.FromResult(Items.Any(p => p.TeamId == teamId));
+
     public void Add(UserProfile entity) => Items.Add(entity);
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
@@ -49,11 +54,31 @@ internal sealed class FakeDirectory : IOrganizationDirectory
 
     public int Calls { get; private set; }
 
+    /// <summary>Active skill codes; null plays a directory that cannot answer.</summary>
+    public IReadOnlyList<string>? Skills { get; set; } = ["paramedic", "driver"];
+
     public Task<OrganizationInfo?> GetAsync(Guid organizationId, CancellationToken cancellationToken)
     {
         Calls++;
         return Task.FromResult(Items.GetValueOrDefault(organizationId));
     }
+
+    public Task<IReadOnlyList<string>?> ActiveLookupCodesAsync(string kind, CancellationToken cancellationToken) =>
+        Task.FromResult(kind == "Skill" ? Skills : []);
+}
+
+internal sealed class FakeTeams : IFieldTeamRepository
+{
+    public List<FieldTeam> Items { get; } = [];
+
+    public Task<FieldTeam?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Items.FirstOrDefault(t => t.Id == id));
+
+    public Task<IReadOnlyList<(FieldTeam Team, int Members)>> ListByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<(FieldTeam, int)>>([.. Items.Where(t => t.OrganizationId == organizationId).Select(t => (t, 0))]);
+
+    public void Add(FieldTeam entity) => Items.Add(entity);
+
+    public void Remove(FieldTeam team) => Items.Remove(team);
 }
 
 internal sealed class FakeIdentityProvider : IIdentityProvider
@@ -76,9 +101,25 @@ internal sealed class FakeIdentityProvider : IIdentityProvider
         return Task.CompletedTask;
     }
 
+    public List<(string Subject, string From, string To)> RoleChanges { get; } = [];
+
+    public List<string> Resets { get; } = [];
+
     public Task SetEnabledAsync(string subject, bool enabled, CancellationToken cancellationToken)
     {
         Toggled.Add((subject, enabled));
+        return Task.CompletedTask;
+    }
+
+    public Task ChangeRoleAsync(string subject, string oldRole, string newRole, CancellationToken cancellationToken)
+    {
+        RoleChanges.Add((subject, oldRole, newRole));
+        return Task.CompletedTask;
+    }
+
+    public Task ResetSignInAsync(string subject, string temporaryPassword, CancellationToken cancellationToken)
+    {
+        Resets.Add(subject);
         return Task.CompletedTask;
     }
 }

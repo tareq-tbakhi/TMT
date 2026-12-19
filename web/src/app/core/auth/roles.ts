@@ -22,10 +22,10 @@ export const staffRoles: readonly string[] = Object.values(Roles);
 
 export const organizationManagers: readonly string[] = [Roles.eocSupervisor, Roles.systemAdmin];
 
-/** See organisation users; the system admin and organisation admins also add and disable them. Mirrors MemberEndpoints. */
 /** Keep the lookups everyone picks from. Mirrors the lookup endpoints. */
 export const lookupKeepers: readonly string[] = [Roles.systemAdmin];
 
+/** See organisation users; the system admin and organisation admins also add and disable them. Mirrors MemberEndpoints. */
 export const userViewers: readonly string[] = [Roles.systemAdmin, Roles.orgAdmin, Roles.eocSupervisor];
 
 /** Report incidents (D1.4 UC-17) and the coordinators who triage them. Mirrors the Incidents service. */

@@ -5,6 +5,9 @@
       <nav class="nav" [attr.aria-label]="t('shell.navigation')">
         <a routerLink="/dashboard" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.dashboard') }}</a>
         <a routerLink="/organizations" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.organizations') }}</a>
+        @if (isOrgAdmin()) {
+          <a routerLink="/my-organization" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.mine') }}</a>
+        }
         @if (canApprove()) {
           <a routerLink="/approvals" routerLinkActive ariaCurrentWhenActive="page">{{ t('nav.approvals') }}</a>
         }

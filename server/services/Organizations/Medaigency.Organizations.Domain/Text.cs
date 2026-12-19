@@ -13,7 +13,8 @@ internal static partial class Text
         var text = value?.Trim();
         return string.IsNullOrEmpty(text)
             || text.Length > maxLength
-            || text.Any(c => char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format)
+            || text.Any(c => char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.Format
+                or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate)
             ? null
             : text;
     }
@@ -37,6 +38,6 @@ internal static partial class Text
     /// <summary>Lookup codes: lower-case words joined by hyphens, such as "als-ambulance".</summary>
     public static bool IsCode(string? code) => code is { Length: > 0 and <= Lookup.MaxCodeLength } && CodePattern().IsMatch(code);
 
-    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();
 }

@@ -1,12 +1,12 @@
-import { Organization } from './organization.models';
+import { OrganizationSummary } from './organization.models';
 
 export interface TreeNode {
-  organization: Organization;
+  organization: OrganizationSummary;
   children: TreeNode[];
 }
 
 /** Builds the stakeholder tree from the flat list. An organisation whose parent is not visible becomes a root. */
-export function buildTree(organizations: readonly Organization[]): TreeNode[] {
+export function buildTree(organizations: readonly OrganizationSummary[]): TreeNode[] {
   const nodes = new Map(organizations.map((organization) => [organization.id, { organization, children: [] as TreeNode[] }]));
   const roots: TreeNode[] = [];
   for (const node of nodes.values()) {

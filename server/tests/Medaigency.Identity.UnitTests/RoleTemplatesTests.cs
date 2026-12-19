@@ -7,7 +7,8 @@ public sealed class RoleTemplatesTests
     private static readonly string[] NeverAssignable = ["system-admin", "eoc-supervisor", "ethics-reviewer", "citizen"];
 
     private static readonly string[] AllCapabilities =
-        ["MedicalEmergency", "AmbulanceTransport", "HospitalBeds", "Blood", "FireAndRescue", "RoadAndPolice", "Shelter", "Food", "Water", "AnimalRescue"];
+        ["MedicalEmergency", "AmbulanceTransport", "HospitalBeds", "Blood", "FireAndRescue", "RoadAndPolice", "Shelter", "Food", "Water", "AnimalRescue",
+         "DebrisClearing", "PrimaryCare", "PsychosocialSupport", "NonFoodItems", "MedicinesAndSupplies", "Evacuation", "ExplosiveOrdnance"];
 
     [Theory]
     [InlineData("Ministry")]
@@ -17,6 +18,8 @@ public sealed class RoleTemplatesTests
     [InlineData("Ngo")]
     [InlineData("CommunityGroup")]
     [InlineData("PrivateProvider")]
+    [InlineData("LocalAuthority")]
+    [InlineData("InternationalOrg")]
     public void Platform_roles_are_never_given_from_the_portal(string type)
     {
         Assert.DoesNotContain(RoleTemplates.Assignable(type, AllCapabilities, byPlatformAdmin: true), NeverAssignable.Contains);

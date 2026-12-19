@@ -31,10 +31,39 @@ internal static class MemberEndpoints
             return result.IsSuccess ? Results.Created((string?)null, result.Value) : result.Error.ToProblem();
         });
 
+        managers.MapPut("/{id:guid}", async (Guid id, UpdateMemberCommand command, IMemberService members, CancellationToken cancellationToken) =>
+            (await members.UpdateAsync(id, command, cancellationToken)).ToHttpResult());
+
+        // A lost phone or forgotten password: a new one-time password, shown once like the first.
+        managers.MapPost("/{id:guid}/reset-sign-in", async (Guid id, IMemberService members, CancellationToken cancellationToken) =>
+            (await members.ResetSignInAsync(id, cancellationToken)).ToHttpResult());
+
         managers.MapPost("/{id:guid}/disable", async (Guid id, IMemberService members, CancellationToken cancellationToken) =>
             (await members.SetDisabledAsync(id, disabled: true, cancellationToken)).ToHttpResult());
 
         managers.MapPost("/{id:guid}/enable", async (Guid id, IMemberService members, CancellationToken cancellationToken) =>
             (await members.SetDisabledAsync(id, disabled: false, cancellationToken)).ToHttpResult());
+
+        // Field teams: kept by the same people who keep the organisation's users.
+        var teams = app.MapGroup("/teams")
+            .WithMetadata(new RequestSizeLimitAttribute(4 * 1024))
+            .RequireAuthorization(policy => policy.RequireRole(MedaigencyRoles.SystemAdmin, MedaigencyRoles.OrgAdmin, MedaigencyRoles.EocSupervisor));
+
+        teams.MapGet("/", async (Guid organizationId, ITeamService service, CancellationToken cancellationToken) =>
+            (await service.ListAsync(organizationId, cancellationToken)).ToHttpResult());
+
+        var keepers = teams.MapGroup("/").RequireAuthorization(policy => policy.RequireRole(MedaigencyRoles.SystemAdmin, MedaigencyRoles.OrgAdmin));
+
+        keepers.MapPost("/", async (TeamCommand command, ITeamService service, CancellationToken cancellationToken) =>
+        {
+            var result = await service.CreateAsync(command, cancellationToken);
+            return result.IsSuccess ? Results.Created((string?)null, result.Value) : result.Error.ToProblem();
+        });
+
+        keepers.MapPut("/{id:guid}", async (Guid id, TeamCommand command, ITeamService service, CancellationToken cancellationToken) =>
+            (await service.UpdateAsync(id, command, cancellationToken)).ToHttpResult());
+
+        keepers.MapDelete("/{id:guid}", async (Guid id, ITeamService service, CancellationToken cancellationToken) =>
+            (await service.DeleteAsync(id, cancellationToken)).ToHttpResult());
     }
 }

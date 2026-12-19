@@ -8,6 +8,7 @@ namespace Medaigency.Identity.Domain;
 public static class RoleTemplates
 {
     public const string OrgAdmin = "org-admin";
+    public const string Volunteer = "volunteer";
 
     private static readonly Dictionary<string, string[]> ByType = new(StringComparer.Ordinal)
     {
@@ -18,6 +19,8 @@ public static class RoleTemplates
         ["Ngo"] = ["service-provider-focal-point", "shelter-focal-point", "volunteer"],
         ["CommunityGroup"] = ["volunteer", "shelter-focal-point"],
         ["PrivateProvider"] = ["service-provider-focal-point"],
+        ["LocalAuthority"] = ["crisis-coordinator", "information-officer", "response-crew", "shelter-focal-point"],
+        ["InternationalOrg"] = ["service-provider-focal-point", "shelter-focal-point", "information-officer"],
     };
 
     /// <summary>Operational roles need one of these capabilities (the Organizations service's capability names).</summary>
@@ -28,7 +31,7 @@ public static class RoleTemplates
         ["hospital-coordinator"] = ["HospitalBeds"],
         ["blood-bank-officer"] = ["Blood"],
         ["shelter-focal-point"] = ["Shelter"],
-        ["response-crew"] = ["AmbulanceTransport", "FireAndRescue", "RoadAndPolice", "MedicalEmergency"],
+        ["response-crew"] = ["AmbulanceTransport", "FireAndRescue", "RoadAndPolice", "MedicalEmergency", "DebrisClearing", "Evacuation", "ExplosiveOrdnance"],
     };
 
     /// <summary>The roles a caller may give in an organisation of this type that offers these capabilities.</summary>

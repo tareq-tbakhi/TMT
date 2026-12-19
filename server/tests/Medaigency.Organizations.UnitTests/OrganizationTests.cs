@@ -161,12 +161,111 @@ public sealed class OrganizationTests
     {
         var organization = Registered();
 
-        var result = organization.UpdateProfile(Profile("New name") with { ContactEmail = "bad" }, Supervisor, Now);
+        var result = organization.UpdateProfile(Profile("New name") with { ContactEmail = "bad" }, null, Supervisor, Now);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Civil Defence", organization.Name);
         Assert.Null(organization.ChangedBy);
     }
+
+    [Fact]
+    public void Own_edits_keep_name_and_registration_and_go_live_when_services_stay_the_same()
+    {
+        var organization = Registered();
+        var edit = Profile("Renamed") with
+        {
+            RegistrationNumber = "XX-1",
+            ContactPhone = "+970 59 999 9999",
+            Offerings = [new(Capability.FireAndRescue, "Two engines", 2, "fire-engine")],
+        };
+        organization.UpdateProfile(Profile() with { Offerings = [new(Capability.FireAndRescue, "One engine", 1, "fire-engine")] }, null, Supervisor, Now);
+
+        Assert.True(organization.UpdateOwnProfile(edit, "org-admin", Now).IsSuccess);
+
+        Assert.Equal("Civil Defence", organization.Name);
+        Assert.Equal("PS-12345", organization.RegistrationNumber);
+        Assert.Equal("+970 59 999 9999", organization.ContactPhone);
+        Assert.Equal(2, Assert.Single(organization.Offerings).Capacity);
+        Assert.Null(organization.PendingChange);
+    }
+
+    [Fact]
+    public void A_new_service_or_governorate_waits_for_the_EOC_while_the_rest_goes_live()
+    {
+        var organization = Registered();
+        var edit = Profile(coverage: ["hebron", "bethlehem"]) with
+        {
+            Capabilities = [Capability.FireAndRescue, Capability.Shelter],
+            ContactName = "New focal point",
+        };
+
+        Assert.True(organization.UpdateOwnProfile(edit, "org-admin", Now).IsSuccess);
+
+        Assert.Equal("New focal point", organization.ContactName);
+        Assert.Equal(["hebron"], organization.Coverage);
+        Assert.Equal([Capability.FireAndRescue, Capability.Shelter], organization.PendingChange?.Capabilities);
+        Assert.Equal(Error.ConflictCode, organization.ApproveChange("org-admin", Now).Error?.Code);
+        Assert.True(organization.ApproveChange(Supervisor, Now).IsSuccess);
+        Assert.Equal(["hebron", "bethlehem"], organization.Coverage);
+        Assert.Null(organization.PendingChange);
+    }
+
+    [Fact]
+    public void A_rejected_change_keeps_the_reason_and_the_live_profile()
+    {
+        var organization = Registered();
+        organization.UpdateOwnProfile(Profile(coverage: ["gaza"]), "org-admin", Now);
+
+        Assert.Equal(Error.ValidationCode, organization.RejectChange(" ", Supervisor, Now).Error?.Code);
+        Assert.True(organization.RejectChange("Not in your mandate", Supervisor, Now).IsSuccess);
+
+        Assert.Equal(["hebron"], organization.Coverage);
+        Assert.Equal("Not in your mandate", organization.ChangeRejectionReason);
+        Assert.Equal(Error.ConflictCode, organization.RejectChange("again", Supervisor, Now).Error?.Code);
+    }
+
+    [Fact]
+    public void Whoever_last_edited_a_pending_organisation_cannot_approve_it()
+    {
+        var organization = Registered();
+        organization.UpdateProfile(Profile(), null, Supervisor, Now);
+
+        Assert.Equal(Error.ConflictCode, organization.Approve(null, Supervisor, Now).Error?.Code);
+        Assert.True(organization.Approve(null, "second-supervisor", Now).IsSuccess);
+    }
+
+    [Fact]
+    public void Platform_edits_to_a_live_organisations_services_or_permissions_wait_for_a_second_person()
+    {
+        var organization = Approved();
+        var permissions = organization.CurrentPermissions() with { MaxUsers = 200 };
+
+        Assert.True(organization.UpdateProfile(Profile(coverage: ["hebron", "gaza"]) with { ContactName = "New focal point" }, permissions, Supervisor, Now).IsSuccess);
+
+        Assert.Equal("New focal point", organization.ContactName);
+        Assert.Equal(["hebron"], organization.Coverage);
+        Assert.Equal(OrganizationPermissions.DefaultMaxUsers, organization.MaxUsers);
+        Assert.Equal(Error.ConflictCode, organization.ApproveChange(Supervisor, Now).Error?.Code);
+        Assert.True(organization.ApproveChange("second-supervisor", Now).IsSuccess);
+        Assert.Equal(["hebron", "gaza"], organization.Coverage);
+        Assert.Equal(200, organization.MaxUsers);
+    }
+
+    [Fact]
+    public void An_own_edit_keeps_the_platforms_waiting_permissions_and_their_author()
+    {
+        var organization = Approved();
+        organization.UpdateProfile(Profile(), organization.CurrentPermissions() with { MaxUsers = 200 }, Supervisor, Now);
+
+        organization.UpdateOwnProfile(Profile(coverage: ["hebron", "gaza"]), "org-admin", Now);
+
+        Assert.Equal(200, organization.PendingChange?.Permissions?.MaxUsers);
+        Assert.Equal(Error.ConflictCode, organization.ApproveChange(Supervisor, Now).Error?.Code);
+    }
+
+    [Fact]
+    public void The_arabic_name_is_required() =>
+        Assert.Equal(Error.ValidationCode, Organization.Register(Profile() with { NameAr = " " }, null, Registrant, Now).Error?.Code);
 
     [Fact]
     public void Suspend_a_pending_organisation_is_a_conflict() =>

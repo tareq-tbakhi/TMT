@@ -1,0 +1,66 @@
+<header class="page-header">
+  <div>
+    <h1>{{ t('mine.title') }}</h1>
+    <p>{{ t('mine.subtitle') }}</p>
+  </div>
+</header>
+
+@if (organizations.error()) {
+  <p class="error" role="alert">{{ t('common.loadError') }}</p>
+} @else if (organizations.isLoading()) {
+  <p class="muted">{{ t('common.loading') }}</p>
+} @else if (ordered().length === 0) {
+  <p class="muted">{{ t('mine.none') }}</p>
+} @else {
+  @if (ordered().length > 1) {
+    <section class="card">
+      <div class="field">
+        <label for="unit">{{ t('users.organization') }}</label>
+        <select id="unit" (change)="selectedId.set(inputValue($event))">
+          @for (organization of ordered(); track organization.id) {
+            <option [value]="organization.id" [selected]="organization.id === selectedId()">{{ organization.name }}</option>
+          }
+        </select>
+      </div>
+    </section>
+  }
+
+  @if (selected(); as o) {
+    @if (o.pendingChange) {
+      <p class="notice" role="status">{{ t('mine.pending') }} {{ language.date(o.pendingChange.requestedAt) }}.</p>
+    } @else if (o.changeRejectionReason) {
+      <p class="notice warning" role="status">{{ t('mine.rejected') }} {{ o.changeRejectionReason }}</p>
+    }
+    @if (o.status !== 'Approved') {
+      <p class="notice warning" role="status">{{ t('mine.notApproved') }}</p>
+    }
+
+    <section class="card">
+      <h2>{{ o.name }}</h2>
+      @if (o.nameAr) {
+        <p class="muted" dir="rtl">{{ o.nameAr }}</p>
+      }
+      <p class="brief">{{ o.briefDescription || t('mine.noBrief') }}</p>
+      <div class="facts">
+        <div><span class="label">{{ t('org.hours') }}</span><strong>{{ language.label('hours', o.hours) }}</strong></div>
+        <div><span class="label">{{ t('dash.offers') }}</span><strong>{{ o.offerings.length }}</strong></div>
+        <div><span class="label">{{ t('org.coverage') }}</span><strong>{{ o.coverage.length }}</strong></div>
+        <div><span class="label">{{ t('org.sites') }}</span><strong>{{ o.sites.length + (o.latitude !== null ? 1 : 0) }}</strong></div>
+        <div><span class="label">{{ t('org.userAccounts') }}</span><strong>{{ o.permissions?.maxUsers }}</strong></div>
+      </div>
+      <dl>
+        <dt class="label">{{ t('org.contact') }}</dt>
+        <dd>{{ o.contactName }} · <span dir="ltr">{{ o.contactPhone }}</span></dd>
+        @if (o.changedAt) {
+          <dt class="label">{{ t('mine.updated') }}</dt>
+          <dd>{{ language.date(o.changedAt) }}</dd>
+        }
+      </dl>
+      <div class="row-actions start">
+        <a class="btn btn-primary" [class.disabled]="o.status !== 'Approved'" [attr.aria-disabled]="o.status !== 'Approved'"
+          [routerLink]="o.status === 'Approved' ? ['/my-organization', o.id, 'edit'] : null">{{ t('org.edit') }}</a>
+        <a class="btn" routerLink="/users" [queryParams]="{ organizationId: o.id }">{{ t('nav.users') }}</a>
+      </div>
+    </section>
+  }
+}

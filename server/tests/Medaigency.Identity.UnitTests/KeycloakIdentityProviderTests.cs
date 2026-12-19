@@ -14,12 +14,13 @@ public sealed class KeycloakIdentityProviderTests
     public async Task A_new_account_must_change_its_password_and_set_up_an_authenticator()
     {
         var keycloak = new FakeKeycloak();
-        var result = await Provider(keycloak).CreateAccountAsync(new("a@b.ps", "A", "B", "decision-maker", "Temp-Password-16"), Ct);
+        var result = await Provider(keycloak).CreateAccountAsync(new("a@b.ps", "A", "B", "decision-maker", "Temp-Password-16", Guid.Empty), Ct);
 
         Assert.Equal("new-id", result.Value);
         using var user = JsonDocument.Parse(keycloak.Bodies["POST /admin/realms/medaigency/users"]);
         Assert.Equal(["UPDATE_PASSWORD", "CONFIGURE_TOTP"], user.RootElement.GetProperty("requiredActions").EnumerateArray().Select(a => a.GetString()));
         Assert.True(user.RootElement.GetProperty("credentials")[0].GetProperty("temporary").GetBoolean());
+        Assert.Equal(Guid.Empty.ToString(), user.RootElement.GetProperty("attributes").GetProperty("organization_id")[0].GetString());
         Assert.Contains("POST /admin/realms/medaigency/users/new-id/role-mappings/realm", keycloak.Bodies.Keys);
         Assert.All(keycloak.AdminCalls, call => Assert.Equal("Bearer admin-token", call));
     }
@@ -29,7 +30,7 @@ public sealed class KeycloakIdentityProviderTests
     {
         var keycloak = new FakeKeycloak { CreateStatus = HttpStatusCode.Conflict };
 
-        var result = await Provider(keycloak).CreateAccountAsync(new("a@b.ps", "A", "B", "decision-maker", "x"), Ct);
+        var result = await Provider(keycloak).CreateAccountAsync(new("a@b.ps", "A", "B", "decision-maker", "x", Guid.Empty), Ct);
 
         Assert.Equal("conflict", result.Error?.Code);
     }
@@ -40,7 +41,7 @@ public sealed class KeycloakIdentityProviderTests
         var keycloak = new FakeKeycloak { RoleStatus = HttpStatusCode.NotFound };
 
         await Assert.ThrowsAsync<HttpRequestException>(() =>
-            Provider(keycloak).CreateAccountAsync(new("a@b.ps", "A", "B", "no-such-role", "x"), Ct));
+            Provider(keycloak).CreateAccountAsync(new("a@b.ps", "A", "B", "no-such-role", "x", Guid.Empty), Ct));
 
         Assert.Contains("DELETE /admin/realms/medaigency/users/new-id", keycloak.Bodies.Keys);
     }

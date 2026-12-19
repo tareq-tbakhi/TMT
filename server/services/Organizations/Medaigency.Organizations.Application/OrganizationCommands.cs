@@ -31,13 +31,14 @@ public sealed record RegisterOrganizationCommand(
     Contact? EscalationContact = null,
     Site[]? Sites = null,
     FieldWork? FieldWork = null,
-    OrganizationPermissions? Permissions = null)
+    OrganizationPermissions? Permissions = null,
+    string? BriefDescriptionAr = null)
 {
     internal OrganizationProfile ToProfile() => new(
         Name, Type, Capabilities ?? [], Coverage ?? [], ContactName, ContactPhone, ContactEmail, RegistrationNumber,
         this is { Latitude: { } latitude, Longitude: { } longitude } ? new GeoPoint(latitude, longitude) : null,
         Offerings, BriefDescription, Description, NameAr, Hours, Activation, ResponseMinutes, Languages,
-        AdminContact, EscalationContact, Sites, FieldWork);
+        AdminContact, EscalationContact, Sites, FieldWork, BriefDescriptionAr);
 }
 
 /// <summary>Body of reject and suspend: the reason is stored with the decision.</summary>
@@ -49,6 +50,16 @@ public interface IOrganizationCommands
     Task<Result<OrganizationDto>> RegisterAsync(RegisterOrganizationCommand command, string actor, CancellationToken cancellationToken);
 
     Task<Result<OrganizationDto>> UpdateAsync(Guid id, RegisterOrganizationCommand command, string actor, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// An organisation admin edits an organisation inside its own (its organisation or a unit below it), while the
+    /// whole chain above is approved. Anything else reads as not found.
+    /// </summary>
+    Task<Result<OrganizationDto>> UpdateOwnAsync(Guid id, RegisterOrganizationCommand command, string actor, Guid actorOrganization, CancellationToken cancellationToken);
+
+    Task<Result> ApproveChangeAsync(Guid id, string actor, CancellationToken cancellationToken);
+
+    Task<Result> RejectChangeAsync(Guid id, DecisionCommand command, string actor, CancellationToken cancellationToken);
 
     Task<Result> ApproveAsync(Guid id, string actor, CancellationToken cancellationToken);
 
@@ -100,13 +111,7 @@ internal sealed class OrganizationCommands(
             return Result<OrganizationDto>.Failure(unknown);
         }
 
-        // Nothing is saved unless every part is valid: the tracked entity is dropped with the request.
-        var updated = organization.UpdateProfile(profile, actor, clock.GetUtcNow());
-        if (updated.IsSuccess && command.Permissions is { } permissions)
-        {
-            updated = organization.SetPermissions(permissions);
-        }
-
+        var updated = organization.UpdateProfile(profile, command.Permissions, actor, clock.GetUtcNow());
         if (!updated.IsSuccess)
         {
             return Result<OrganizationDto>.Failure(updated.Error);
@@ -114,6 +119,61 @@ internal sealed class OrganizationCommands(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<OrganizationDto>.Success(organization.ToDto());
+    }
+
+    public async Task<Result<OrganizationDto>> UpdateOwnAsync(
+        Guid id, RegisterOrganizationCommand command, string actor, Guid actorOrganization, CancellationToken cancellationToken)
+    {
+        if (await organizations.GetForUpdateAsync(id, cancellationToken) is not { } organization
+            || !await IsWithinApprovedAsync(organization, actorOrganization, cancellationToken))
+        {
+            return Result<OrganizationDto>.Failure(Error.NotFound);
+        }
+
+        var profile = command.ToProfile();
+        if (await CheckLookupsAsync(profile, organization, cancellationToken) is { } unknown)
+        {
+            return Result<OrganizationDto>.Failure(unknown);
+        }
+
+        var updated = organization.UpdateOwnProfile(profile, actor, clock.GetUtcNow());
+        if (!updated.IsSuccess)
+        {
+            return Result<OrganizationDto>.Failure(updated.Error);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<OrganizationDto>.Success(organization.ToDto());
+    }
+
+    public Task<Result> ApproveChangeAsync(Guid id, string actor, CancellationToken cancellationToken) =>
+        ChangeAsync(id, (organization, _, now) => organization.ApproveChange(actor, now), cancellationToken);
+
+    public Task<Result> RejectChangeAsync(Guid id, DecisionCommand command, string actor, CancellationToken cancellationToken) =>
+        ChangeAsync(id, (organization, _, now) => organization.RejectChange(command.Reason, actor, now), cancellationToken);
+
+    /// <summary>True when <paramref name="root"/> is the organisation or above it, and every organisation up to the top is approved.</summary>
+    private async Task<bool> IsWithinApprovedAsync(Organization organization, Guid root, CancellationToken cancellationToken)
+    {
+        var seen = false;
+        Organization? current = organization;
+        for (var depth = 0; current is not null && depth < 16; depth++)
+        {
+            if (current.Status != OrganizationStatus.Approved)
+            {
+                return false;
+            }
+
+            seen |= current.Id == root;
+            if (current.ParentId is not { } parentId)
+            {
+                return seen;
+            }
+
+            current = await organizations.GetReadOnlyAsync(parentId, cancellationToken);
+        }
+
+        return false;
     }
 
     public Task<Result> ApproveAsync(Guid id, string actor, CancellationToken cancellationToken) =>
@@ -134,9 +194,9 @@ internal sealed class OrganizationCommands(
     /// </summary>
     private async Task<Error?> CheckLookupsAsync(OrganizationProfile profile, Organization? existing, CancellationToken cancellationToken)
     {
-        var offerings = profile.Offerings ?? [];
-        var teamTypes = profile.FieldWork?.TeamTypes ?? [];
-        if (teamTypes.Count == 0 && offerings.All(o => o?.Kind is null && o?.Unit is null))
+        var offerings = (profile.Offerings ?? []).Where(o => o is not null).ToList();
+        var teamTypes = profile.FieldWork is { InField: true, TeamTypes: { } types } ? types : [];
+        if (teamTypes.Count == 0 && offerings.All(o => o.Kind is null && o.Unit is null))
         {
             return null;
         }
@@ -145,29 +205,21 @@ internal sealed class OrganizationCommands(
         bool Known(LookupKind kind, string code, Capability? category = null) =>
             active.Any(l => l.Kind == kind && l.Code == code && (kind != LookupKind.ServiceKind || l.Category == category));
 
-        foreach (var offering in offerings)
+        // Messages never repeat the submitted code: it is unchecked input.
+        if (offerings.Any(o => o.Kind is { } kind && !Known(LookupKind.ServiceKind, kind, o.Capability)
+                && existing?.Offerings.Any(e => e.Capability == o.Capability && e.Kind == kind) != true))
         {
-            if (offering?.Kind is { } kind && !Known(LookupKind.ServiceKind, kind, offering.Capability)
-                && existing?.Offerings.Any(o => o.Capability == offering.Capability && o.Kind == kind) != true)
-            {
-                return Error.Validation($"'{kind}' is not a service kind of {offering.Capability}.");
-            }
-
-            if (offering?.Unit is { } unit && !Known(LookupKind.CapacityUnit, unit) && existing?.Offerings.Any(o => o.Unit == unit) != true)
-            {
-                return Error.Validation($"'{unit}' is not a capacity unit.");
-            }
+            return Error.Validation("A service has a kind that is not an active kind of its capability.");
         }
 
-        foreach (var teamType in teamTypes)
+        if (offerings.Any(o => o.Unit is { } unit && !Known(LookupKind.CapacityUnit, unit) && existing?.Offerings.Any(e => e.Unit == unit) != true))
         {
-            if (!Known(LookupKind.TeamType, teamType) && existing?.FieldTeamTypes.Contains(teamType) != true)
-            {
-                return Error.Validation($"'{teamType}' is not a team type.");
-            }
+            return Error.Validation("A service has a unit that is not an active capacity unit.");
         }
 
-        return null;
+        return teamTypes.Any(t => !Known(LookupKind.TeamType, t) && existing?.FieldTeamTypes.Contains(t) != true)
+            ? Error.Validation("A field team type is not an active team type.")
+            : null;
     }
 
     private async Task<Result> ChangeAsync(Guid id, Func<Organization, Organization?, DateTimeOffset, Result> change, CancellationToken cancellationToken)

@@ -18,6 +18,7 @@ export class App {
   protected readonly canApprove = computed(() => this.user.hasAnyRole([Roles.eocSupervisor]));
   protected readonly canSeeUsers = computed(() => this.user.hasAnyRole(userViewers));
   protected readonly canKeepLookups = computed(() => this.user.hasAnyRole(lookupKeepers));
+  protected readonly isOrgAdmin = computed(() => this.user.hasAnyRole([Roles.orgAdmin]));
 
   constructor() {
     // The TMT console colours the interface by the user's service (its role accents).

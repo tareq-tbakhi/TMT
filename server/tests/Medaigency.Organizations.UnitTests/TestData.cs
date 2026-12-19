@@ -10,7 +10,7 @@ internal static class TestData
 
     public static OrganizationProfile Profile(string name = "Civil Defence", string[]? coverage = null) =>
         new(name, OrganizationType.Agency, [Capability.FireAndRescue], coverage ?? ["hebron"],
-            "Rana Saleh", "+970 59 123 4567", "focal@example.org", "PS-12345", BriefDescription: "Fire and rescue for Hebron.");
+            "Rana Saleh", "+970 59 123 4567", "focal@example.org", "PS-12345", BriefDescription: "Fire and rescue for Hebron.", NameAr: "الدفاع المدني");
 
     public static Organization Registered(string name = "Civil Defence", Organization? parent = null) =>
         Organization.Register(Profile(name), parent, Registrant, Now).Value!;

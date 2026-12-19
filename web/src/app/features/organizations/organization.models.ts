@@ -1,7 +1,9 @@
-export const organizationTypes = ['Ministry', 'Agency', 'Facility', 'FieldUnit', 'Ngo', 'CommunityGroup', 'PrivateProvider'] as const;
+export const organizationTypes = [
+  'Ministry', 'Agency', 'LocalAuthority', 'Facility', 'FieldUnit', 'Ngo', 'InternationalOrg', 'CommunityGroup', 'PrivateProvider',
+] as const;
 export const capabilities = [
-  'MedicalEmergency', 'AmbulanceTransport', 'HospitalBeds', 'Blood', 'FireAndRescue',
-  'RoadAndPolice', 'Shelter', 'Food', 'Water', 'AnimalRescue',
+  'MedicalEmergency', 'AmbulanceTransport', 'HospitalBeds', 'PrimaryCare', 'Blood', 'MedicinesAndSupplies', 'PsychosocialSupport',
+  'FireAndRescue', 'DebrisClearing', 'ExplosiveOrdnance', 'Evacuation', 'RoadAndPolice', 'Shelter', 'Food', 'Water', 'NonFoodItems', 'AnimalRescue',
 ] as const;
 export const governorates = [
   'jenin', 'tubas', 'tulkarm', 'nablus', 'qalqilya', 'salfit', 'ramallah-al-bireh', 'jericho-al-aghwar',
@@ -24,7 +26,7 @@ const decisionResults: Record<Decision, OrganizationStatus> = {
 };
 
 /** The organisation as the server stores it after a successful decision, so screens update without reloading. */
-export function applyDecision(organization: Organization, decision: Decision, reason: string | null): Organization {
+export function applyDecision<T extends { status: OrganizationStatus }>(organization: T, decision: Decision, reason: string | null): T {
   return { ...organization, status: decisionResults[decision], statusReason: reason, decidedAt: new Date().toISOString() };
 }
 
@@ -73,6 +75,7 @@ export interface OrganizationProfile {
   name: string;
   nameAr: string | null;
   briefDescription: string;
+  briefDescriptionAr: string | null;
   description: string | null;
   capabilities: Capability[];
   coverage: Governorate[];
@@ -94,7 +97,39 @@ export interface OrganizationProfile {
   permissions: Permissions;
 }
 
-export interface Organization extends OrganizationProfile {
+/** Services, governorates or permissions someone asked to change, waiting for a second person to approve. */
+export interface ProfileChange {
+  capabilities: Capability[];
+  offerings: Offering[];
+  coverage: Governorate[];
+  permissions: Permissions | null;
+  requestedAt: string;
+}
+
+/** What lists carry: enough for the tree, the map and pickers. The full profile is read by id. */
+export interface OrganizationSummary {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  type: OrganizationType;
+  parentId: string | null;
+  status: OrganizationStatus;
+  briefDescription: string;
+  briefDescriptionAr: string | null;
+  capabilities: Capability[];
+  coverage: Governorate[];
+  latitude: number | null;
+  longitude: number | null;
+  offerings: Offering[];
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  hasPendingChange: boolean;
+}
+
+/** The full profile. Staff outside the platform and the organisation get it without contacts, vetting data, permissions or requests. */
+export interface Organization extends Omit<OrganizationProfile, 'permissions'> {
+  permissions: Permissions | null;
   id: string;
   type: OrganizationType;
   parentId: string | null;
@@ -103,6 +138,8 @@ export interface Organization extends OrganizationProfile {
   decidedAt: string | null;
   statusReason: string | null;
   changedAt: string | null;
+  pendingChange: ProfileChange | null;
+  changeRejectionReason: string | null;
 }
 
 export interface RegisterOrganization extends OrganizationProfile {

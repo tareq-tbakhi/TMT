@@ -24,7 +24,7 @@ public sealed class KeycloakAdminOptions
 }
 
 /// <summary>
-/// Creates, disables and removes Keycloak accounts. The service account holds only manage-users, view-users and
+/// Creates, disables and removes Keycloak accounts, changes their role and resets their sign-in. The service account holds only manage-users, view-users and
 /// view-realm; a fresh token is taken for each operation, as these are rare admin actions.
 /// </summary>
 internal sealed class KeycloakIdentityProvider(HttpClient http, IOptions<KeycloakAdminOptions> options) : IIdentityProvider
@@ -46,6 +46,8 @@ internal sealed class KeycloakIdentityProvider(HttpClient http, IOptions<Keycloa
             lastName = account.LastName,
             enabled = true,
             requiredActions = FirstSignInActions,
+            // Admin-only attribute (realm user profile), mapped into access tokens as org_id.
+            attributes = new { organization_id = new[] { account.OrganizationId.ToString() } },
             credentials = new[] { new { type = "password", value = account.TemporaryPassword, temporary = true } },
         }, cancellationToken);
         if (created.StatusCode == HttpStatusCode.Conflict)
@@ -58,10 +60,7 @@ internal sealed class KeycloakIdentityProvider(HttpClient http, IOptions<Keycloa
             ?? throw new InvalidOperationException("Keycloak did not return the new user's id.");
         try
         {
-            using var found = await SendAsync(HttpMethod.Get, $"roles/{Uri.EscapeDataString(account.Role)}", token, null, cancellationToken);
-            found.EnsureSuccessStatusCode();
-            var role = await found.Content.ReadFromJsonAsync<RoleRepresentation>(cancellationToken)
-                ?? throw new InvalidOperationException($"Keycloak has no role {account.Role}.");
+            var role = await GetRoleAsync(account.Role, token, cancellationToken);
             using var mapped = await SendAsync(HttpMethod.Post, $"users/{Uri.EscapeDataString(subject)}/role-mappings/realm", token, new[] { role }, cancellationToken);
             mapped.EnsureSuccessStatusCode();
         }
@@ -98,9 +97,74 @@ internal sealed class KeycloakIdentityProvider(HttpClient http, IOptions<Keycloa
         if (!enabled)
         {
             // Disabling stops new sign-ins; this also ends the sessions that are open now.
-            using var loggedOut = await SendAsync(HttpMethod.Post, $"{user}/logout", token, null, cancellationToken);
-            loggedOut.EnsureSuccessStatusCode();
+            await LogoutAsync(subject, token, cancellationToken);
         }
+    }
+
+    public async Task ChangeRoleAsync(string subject, string oldRole, string newRole, CancellationToken cancellationToken)
+    {
+        var token = await GetTokenAsync(cancellationToken);
+        var mappings = $"users/{Uri.EscapeDataString(subject)}/role-mappings/realm";
+        var old = await GetRoleAsync(oldRole, token, cancellationToken);
+        var added = await GetRoleAsync(newRole, token, cancellationToken);
+
+        // Remove first: a failure in between leaves the account with less access, never with both roles.
+        using (var removed = await SendAsync(HttpMethod.Delete, mappings, token, new[] { old }, cancellationToken))
+        {
+            removed.EnsureSuccessStatusCode();
+        }
+
+        using (var mapped = await SendAsync(HttpMethod.Post, mappings, token, new[] { added }, cancellationToken))
+        {
+            mapped.EnsureSuccessStatusCode();
+        }
+
+        await LogoutAsync(subject, token, cancellationToken);
+    }
+
+    public async Task ResetSignInAsync(string subject, string temporaryPassword, CancellationToken cancellationToken)
+    {
+        var token = await GetTokenAsync(cancellationToken);
+        var user = $"users/{Uri.EscapeDataString(subject)}";
+        using (var reset = await SendAsync(HttpMethod.Put, $"{user}/reset-password", token, new { type = "password", value = temporaryPassword, temporary = true }, cancellationToken))
+        {
+            reset.EnsureSuccessStatusCode();
+        }
+
+        // The old authenticator may be on a lost phone: remove it, so a new one is set up at the next sign-in.
+        using (var listed = await SendAsync(HttpMethod.Get, $"{user}/credentials", token, null, cancellationToken))
+        {
+            listed.EnsureSuccessStatusCode();
+            foreach (var credential in await listed.Content.ReadFromJsonAsync<CredentialRepresentation[]>(cancellationToken) ?? [])
+            {
+                if (credential.Type == "otp")
+                {
+                    using var deleted = await SendAsync(HttpMethod.Delete, $"{user}/credentials/{Uri.EscapeDataString(credential.Id)}", token, null, cancellationToken);
+                    deleted.EnsureSuccessStatusCode();
+                }
+            }
+        }
+
+        using (var required = await SendAsync(HttpMethod.Put, user, token, new { requiredActions = FirstSignInActions }, cancellationToken))
+        {
+            required.EnsureSuccessStatusCode();
+        }
+
+        await LogoutAsync(subject, token, cancellationToken);
+    }
+
+    private async Task<RoleRepresentation> GetRoleAsync(string name, string token, CancellationToken cancellationToken)
+    {
+        using var found = await SendAsync(HttpMethod.Get, $"roles/{Uri.EscapeDataString(name)}", token, null, cancellationToken);
+        found.EnsureSuccessStatusCode();
+        return await found.Content.ReadFromJsonAsync<RoleRepresentation>(cancellationToken)
+            ?? throw new InvalidOperationException($"Keycloak has no role {name}.");
+    }
+
+    private async Task LogoutAsync(string subject, string token, CancellationToken cancellationToken)
+    {
+        using var loggedOut = await SendAsync(HttpMethod.Post, $"users/{Uri.EscapeDataString(subject)}/logout", token, null, cancellationToken);
+        loggedOut.EnsureSuccessStatusCode();
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body, CancellationToken cancellationToken)
@@ -134,4 +198,6 @@ internal sealed class KeycloakIdentityProvider(HttpClient http, IOptions<Keycloa
     private sealed record TokenResponse([property: JsonPropertyName("access_token")] string AccessToken);
 
     private sealed record RoleRepresentation(string Id, string Name);
+
+    private sealed record CredentialRepresentation(string Id, string Type);
 }

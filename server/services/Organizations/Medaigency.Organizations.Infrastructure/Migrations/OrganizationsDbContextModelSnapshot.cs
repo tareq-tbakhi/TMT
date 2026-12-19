@@ -80,7 +80,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "first-aid-post",
                             IsActive = true,
                             Kind = "ServiceKind",
-                            NameAr = "نقطة إسعاف أولي",
+                            NameAr = "نقطة إسعافات أولية",
                             NameEn = "First aid post"
                         },
                         new
@@ -90,7 +90,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "bls-ambulance",
                             IsActive = true,
                             Kind = "ServiceKind",
-                            NameAr = "إسعاف أساسي",
+                            NameAr = "سيارة إسعاف أساسية (BLS)",
                             NameEn = "Basic life support ambulance"
                         },
                         new
@@ -100,7 +100,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "als-ambulance",
                             IsActive = true,
                             Kind = "ServiceKind",
-                            NameAr = "إسعاف متقدم",
+                            NameAr = "سيارة إسعاف متقدمة (ALS)",
                             NameEn = "Advanced life support ambulance"
                         },
                         new
@@ -309,7 +309,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "beds",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "أسرّة",
+                            NameAr = "سرير",
                             NameEn = "Beds"
                         },
                         new
@@ -318,7 +318,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "ambulances",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "سيارات إسعاف",
+                            NameAr = "سيارة إسعاف",
                             NameEn = "Ambulances"
                         },
                         new
@@ -327,7 +327,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "vehicles",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "مركبات",
+                            NameAr = "مركبة",
                             NameEn = "Vehicles"
                         },
                         new
@@ -336,7 +336,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "teams",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "فرق",
+                            NameAr = "فريق",
                             NameEn = "Teams"
                         },
                         new
@@ -345,7 +345,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "people",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "أشخاص",
+                            NameAr = "شخص",
                             NameEn = "People"
                         },
                         new
@@ -354,7 +354,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "blood-units",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "وحدات دم",
+                            NameAr = "وحدة دم",
                             NameEn = "Units of blood"
                         },
                         new
@@ -363,7 +363,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "parcels",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "طرود",
+                            NameAr = "طرد",
                             NameEn = "Parcels"
                         },
                         new
@@ -372,7 +372,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "meals-per-day",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "وجبات يوميًا",
+                            NameAr = "وجبة يوميًا",
                             NameEn = "Meals a day"
                         },
                         new
@@ -381,7 +381,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "litres-per-day",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "لترات يوميًا",
+                            NameAr = "لتر يوميًا",
                             NameEn = "Litres a day"
                         },
                         new
@@ -390,7 +390,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "shelter-places",
                             IsActive = true,
                             Kind = "CapacityUnit",
-                            NameAr = "أماكن إيواء",
+                            NameAr = "مكان إيواء",
                             NameEn = "Shelter places"
                         },
                         new
@@ -480,7 +480,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "nurse",
                             IsActive = true,
                             Kind = "Skill",
-                            NameAr = "تمريض",
+                            NameAr = "ممرض",
                             NameEn = "Nurse"
                         },
                         new
@@ -498,7 +498,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "firefighter",
                             IsActive = true,
                             Kind = "Skill",
-                            NameAr = "إطفاء",
+                            NameAr = "إطفائي",
                             NameEn = "Firefighter"
                         },
                         new
@@ -516,7 +516,7 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Code = "driver",
                             IsActive = true,
                             Kind = "Skill",
-                            NameAr = "قيادة مركبات",
+                            NameAr = "سائق",
                             NameEn = "Driver"
                         },
                         new
@@ -536,6 +536,135 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                             Kind = "Skill",
                             NameAr = "لوجستيات",
                             NameEn = "Logistics"
+                        },
+                        new
+                        {
+                            Id = new Guid("7d25fd74-9501-e42c-69fd-b653350856e0"),
+                            Category = "DebrisClearing",
+                            Code = "heavy-machinery",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "آليات ثقيلة",
+                            NameEn = "Heavy machinery"
+                        },
+                        new
+                        {
+                            Id = new Guid("65dbe87c-ef46-d692-e5b4-6cdbd6e44086"),
+                            Category = "DebrisClearing",
+                            Code = "road-clearing",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "فتح الطرق",
+                            NameEn = "Road clearing"
+                        },
+                        new
+                        {
+                            Id = new Guid("4851c77c-48d6-c769-feb5-0c438c18320e"),
+                            Category = "PrimaryCare",
+                            Code = "mobile-clinic",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "عيادة متنقلة",
+                            NameEn = "Mobile clinic"
+                        },
+                        new
+                        {
+                            Id = new Guid("fce09952-f5f2-60b2-700d-ce21f7b8a671"),
+                            Category = "PrimaryCare",
+                            Code = "primary-care-centre",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "مركز رعاية أولية",
+                            NameEn = "Primary care centre"
+                        },
+                        new
+                        {
+                            Id = new Guid("4faa77f7-8d44-d554-9126-c1845fe94d33"),
+                            Category = "PsychosocialSupport",
+                            Code = "psychological-first-aid",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "إسعافات نفسية أولية",
+                            NameEn = "Psychological first aid"
+                        },
+                        new
+                        {
+                            Id = new Guid("697c90a1-7bca-ab40-7427-04dd3e74b704"),
+                            Category = "PsychosocialSupport",
+                            Code = "counselling",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "إرشاد نفسي",
+                            NameEn = "Counselling"
+                        },
+                        new
+                        {
+                            Id = new Guid("c6c2c3f5-dc89-ca05-de3d-3b8666cf98e3"),
+                            Category = "NonFoodItems",
+                            Code = "hygiene-kits",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "حقائب نظافة",
+                            NameEn = "Hygiene kits"
+                        },
+                        new
+                        {
+                            Id = new Guid("50795ccf-faa6-4d1c-86cf-864caee07114"),
+                            Category = "NonFoodItems",
+                            Code = "blankets-mattresses",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "بطانيات وفرشات",
+                            NameEn = "Blankets and mattresses"
+                        },
+                        new
+                        {
+                            Id = new Guid("6a76feb2-aa85-fe28-b717-9be0df072cbd"),
+                            Category = "MedicinesAndSupplies",
+                            Code = "essential-medicines",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "أدوية أساسية",
+                            NameEn = "Essential medicines"
+                        },
+                        new
+                        {
+                            Id = new Guid("e777f16f-8660-f8e0-db6d-398edb12bd6c"),
+                            Category = "MedicinesAndSupplies",
+                            Code = "medical-consumables",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "مستهلكات طبية",
+                            NameEn = "Medical consumables"
+                        },
+                        new
+                        {
+                            Id = new Guid("06d41c85-616b-c310-69e8-cf3ce7ee89c4"),
+                            Category = "Evacuation",
+                            Code = "evacuation-transport",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "نقل الإخلاء",
+                            NameEn = "Evacuation transport"
+                        },
+                        new
+                        {
+                            Id = new Guid("e95c97c0-cba2-f5ed-e331-aaa7af447fbb"),
+                            Category = "ExplosiveOrdnance",
+                            Code = "eod-team",
+                            IsActive = true,
+                            Kind = "ServiceKind",
+                            NameAr = "فريق التعامل مع الذخائر غير المنفجرة",
+                            NameEn = "Explosive ordnance disposal team"
+                        },
+                        new
+                        {
+                            Id = new Guid("e3674768-9d9a-eff6-ceca-6150d2ff47fd"),
+                            Code = "kits",
+                            IsActive = true,
+                            Kind = "CapacityUnit",
+                            NameAr = "حقيبة",
+                            NameEn = "Kits"
                         });
                 });
 
@@ -557,9 +686,17 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<string>("BriefDescriptionAr")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
                     b.PrimitiveCollection<string[]>("Capabilities")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<string>("ChangeRejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<DateTimeOffset?>("ChangedAt")
                         .HasColumnType("timestamp with time zone");
@@ -647,6 +784,9 @@ namespace Medaigency.Organizations.Infrastructure.Migrations
 
                     b.Property<int?>("PartnerAccountDays")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PendingChange")
+                        .HasColumnType("jsonb");
 
                     b.PrimitiveCollection<string[]>("PermittedModules")
                         .IsRequired()

@@ -29,6 +29,9 @@
         @if (organization.briefDescription) {
           <p class="brief">{{ organization.briefDescription }}</p>
         }
+        @if (organization.briefDescriptionAr) {
+          <p class="brief" dir="rtl">{{ organization.briefDescriptionAr }}</p>
+        }
         <dl>
           <dt class="label">{{ t('org.type') }}</dt>
           <dd>{{ language.label('type', organization.type) }}</dd>
@@ -80,8 +83,8 @@
             <dd>
               @for (offering of organization.offerings; track $index) {
                 <div>
-                  <strong>{{ offering.kind ? lookupName(offering.kind) : language.label('capability', offering.capability) }}</strong>: {{ offering.description }}
-                  @if (offering.capacity !== null) { · {{ offering.capacity }} {{ lookupName(offering.unit) }} }
+                  <strong>{{ offering.kind ? lookupName('ServiceKind', offering.kind) : language.label('capability', offering.capability) }}</strong>: {{ offering.description }}
+                  @if (offering.capacity !== null) { · {{ offering.capacity }} {{ lookupName('CapacityUnit', offering.unit) }} }
                 </div>
               }
             </dd>
@@ -98,7 +101,7 @@
           <dd>
             @if (organization.fieldWork.inField) {
               {{ t('org.inFieldYes') }}
-              @for (code of organization.fieldWork.teamTypes; track code) { · {{ lookupName(code) }} }
+              @for (code of organization.fieldWork.teamTypes; track code) { · {{ lookupName('TeamType', code) }} }
               @if (organization.fieldWork.staff !== null) { · {{ organization.fieldWork.staff }} {{ t('org.people') }} }
               @if (organization.fieldWork.mobileUnits !== null) { · {{ organization.fieldWork.mobileUnits }} {{ t('org.mobileUnits') }} }
             } @else {
@@ -111,12 +114,13 @@
               <dd>{{ c.name }}<br /><span dir="ltr">{{ c.phone }}</span> · <span dir="ltr">{{ c.email }}</span></dd>
             }
           }
-          @if (canManage()) {
+          @if (organization.permissions; as permissions) {
             <dt class="label">{{ t('wizard.permissions') }}</dt>
             <dd>
-              {{ language.list('module', organization.permissions.modules) }} · {{ language.label('sensitivity', organization.permissions.sensitivity) }}
-              · {{ organization.permissions.maxUsers }} {{ t('org.userAccounts') }}
-              <br />{{ language.list('gov', organization.permissions.regions) }}
+              {{ language.list('module', permissions.modules) }} · {{ language.label('sensitivity', permissions.sensitivity) }}
+              · {{ permissions.maxUsers }} {{ t('org.userAccounts') }}
+              <br />{{ language.list('gov', permissions.regions) }}
+              <br /><span class="muted">{{ t('wizard.notEnforced') }}</span>
             </dd>
           }
           <dt class="label">{{ t('org.registeredAt') }}</dt>
@@ -154,6 +158,10 @@
         @if (decisions.error(); as message) {
           <p class="error" role="alert">{{ message }}</p>
         }
+      } @else if (detailsError()) {
+        <p class="error" role="alert">{{ t('common.loadError') }}</p>
+      } @else if (selectedId()) {
+        <p class="muted">{{ t('common.loading') }}</p>
       } @else {
         <p class="muted">{{ t('org.selectHint') }}</p>
       }

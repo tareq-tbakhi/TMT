@@ -7,7 +7,8 @@ public sealed record LookupDto(Guid Id, LookupKind Kind, string Code, string Nam
 
 public sealed record CreateLookupCommand(LookupKind Kind, string Code, string NameEn, string NameAr, Capability? Category);
 
-public sealed record UpdateLookupCommand(string NameEn, string NameAr, bool IsActive);
+/// <summary>IsActive left out keeps the lookup as it is.</summary>
+public sealed record UpdateLookupCommand(string NameEn, string NameAr, bool? IsActive = null);
 
 public interface ILookupRepository : IReadRepository<Lookup>, IWriteRepository<Lookup>
 {
@@ -62,7 +63,10 @@ internal sealed class LookupService(ILookupRepository lookups, IUnitOfWork unitO
             return Result<LookupDto>.Failure(renamed.Error);
         }
 
-        lookup.SetActive(command.IsActive);
+        if (command.IsActive is { } active)
+        {
+            lookup.SetActive(active);
+        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<LookupDto>.Success(ToDto(lookup));
     }

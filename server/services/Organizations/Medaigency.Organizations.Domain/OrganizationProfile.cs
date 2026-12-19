@@ -25,4 +25,5 @@ public sealed record OrganizationProfile(
     Contact? AdminContact = null,
     Contact? EscalationContact = null,
     IReadOnlyCollection<Site>? Sites = null,
-    FieldWork? FieldWork = null);
+    FieldWork? FieldWork = null,
+    string? BriefDescriptionAr = null);

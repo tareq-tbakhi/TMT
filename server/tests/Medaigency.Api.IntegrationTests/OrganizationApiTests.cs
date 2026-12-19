@@ -7,6 +7,7 @@ using Medaigency.Organizations.Application;
 using Medaigency.Organizations.Domain;
 using Medaigency.Organizations.Infrastructure;
 using Medaigency.SharedKernel;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Medaigency.Api.IntegrationTests;
@@ -40,6 +41,37 @@ public sealed class OrganizationApiTests : IDisposable
     }
 
     [Fact]
+    public void Routing_gets_one_offering_per_capability_and_capacities_add_up_only_in_one_unit()
+    {
+        Offering[] offerings =
+        [
+            new(Capability.FireAndRescue, "Engines", 3, "fire-engine", "vehicles"),
+            new(Capability.FireAndRescue, "Ladders", 1, "aerial-ladder", "vehicles"),
+            new(Capability.Shelter, "Beds", 40, "shelter-beds", "beds"),
+            new(Capability.Shelter, "Tents", 5, "tents", "tents"),
+        ];
+
+        var routed = OrganizationDirectoryGrpcService.PerCapability(offerings).ToList();
+
+        Assert.Equal(2, routed.Count);
+        Assert.Equal(("Engines; Ladders", 4), (routed[0].Description, routed[0].Capacity));
+        Assert.False(routed[1].HasCapacity);
+    }
+
+    [Fact]
+    public async Task A_body_that_does_not_bind_is_a_bad_request() =>
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await _host.As("system-admin").PostAsJsonAsync("/organizations", new { name = "x", type = (string?)null }, Token)).StatusCode);
+
+    [Fact]
+    public void The_migrations_match_the_model()
+    {
+        using var db = new OrganizationsDbContext(new DbContextOptionsBuilder<OrganizationsDbContext>().UseNpgsql("Host=unused").Options);
+
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
     public async Task Non_managers_only_ever_see_approved_organisations()
     {
         await using (var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "seed", "demo-organizations.json")))
@@ -68,6 +100,7 @@ public sealed class OrganizationApiTests : IDisposable
         var command = new
         {
             name = "Test Station",
+            nameAr = "محطة تجريبية",
             briefDescription = "Fire station for the demo.",
             type = "FieldUnit",
             parentId = (Guid?)null,
@@ -88,6 +121,39 @@ public sealed class OrganizationApiTests : IDisposable
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(32.22, created!.Latitude);
         Assert.Equal(2, Assert.Single(created.Offerings).Capacity);
+        Assert.Contains("محطة تجريبية", await response.Content.ReadAsStringAsync(Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Staff_see_a_profile_without_contacts_vetting_or_permissions_and_only_once_approved()
+    {
+        var command = new
+        {
+            name = "Ward Clinic",
+            nameAr = "عيادة الورد",
+            briefDescription = "Primary care clinic.",
+            type = "Facility",
+            capabilities = new[] { "PrimaryCare" },
+            coverage = new[] { "hebron" },
+            contactName = "Duty nurse",
+            contactPhone = "+970 2 000 0000",
+            contactEmail = "duty@example.org",
+            registrationNumber = "PS-1",
+            adminContact = new { name = "Admin", phone = "+970 59 000 0000", email = "admin@example.org" },
+        };
+        var created = await (await _host.As("system-admin").PostAsJsonAsync("/organizations", command, Token)).Content.ReadFromJsonAsync<OrganizationDto>(Json, Token);
+        var url = $"/organizations/{created!.Id}";
+
+        Assert.Equal(HttpStatusCode.NotFound, (await _host.As("volunteer").GetAsync(url, Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _host.As("eoc-supervisor").PostAsync(url + "/approve", null, Token)).StatusCode);
+
+        var shown = await _host.As("volunteer").GetFromJsonAsync<OrganizationDto>(url, Json, Token);
+        var full = await _host.As("system-admin").GetFromJsonAsync<OrganizationDto>(url, Json, Token);
+        Assert.Null(shown!.Permissions);
+        Assert.Null(shown.AdminContact);
+        Assert.Null(shown.RegistrationNumber);
+        Assert.NotNull(full!.Permissions);
+        Assert.Equal("admin@example.org", full.AdminContact?.Email);
     }
 
     [Theory]
@@ -96,6 +162,9 @@ public sealed class OrganizationApiTests : IDisposable
     [InlineData("eoc-supervisor", "POST", "/lookups")]
     [InlineData("org-admin", "PUT", "/lookups/{0}")]
     [InlineData("citizen", "GET", "/lookups")]
+    [InlineData("crisis-coordinator", "GET", "/organizations/mine")]
+    [InlineData("system-admin", "PUT", "/organizations/{0}/profile")]
+    [InlineData("org-admin", "POST", "/organizations/{0}/changes/approve")]
     public async Task Only_the_platform_side_edits_profiles_and_only_the_system_admin_keeps_lookups(string roles, string method, string path)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(System.Globalization.CultureInfo.InvariantCulture, path, Guid.NewGuid()))
@@ -104,6 +173,16 @@ public sealed class OrganizationApiTests : IDisposable
         };
 
         Assert.Equal(HttpStatusCode.Forbidden, (await _host.As(roles).SendAsync(request, Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_org_admin_without_an_organisation_in_the_token_sees_nothing_and_changes_nothing()
+    {
+        var mine = await _host.As("org-admin").GetFromJsonAsync<OrganizationDto[]>("/organizations/mine", Json, Token);
+        var edit = await _host.As("org-admin").PutAsJsonAsync($"/organizations/{Guid.NewGuid()}/profile", new { name = "x" }, Token);
+
+        Assert.Empty(mine!);
+        Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
     }
 
     public void Dispose() => _host.Dispose();
@@ -118,6 +197,14 @@ public sealed class OrganizationApiTests : IDisposable
 
         public Task<IReadOnlyList<Organization>> ListAsync(OrganizationStatus? status, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Organization>>([.. Items.Where(o => status is null || o.Status == status)]);
+
+        public Task<IReadOnlyList<OrganizationSummaryDto>> ListSummariesAsync(OrganizationStatus? status, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<OrganizationSummaryDto>>([.. Items.Where(o => status is null || o.Status == status).Select(o => new OrganizationSummaryDto(
+                o.Id, o.Name, o.NameAr, o.Type, o.ParentId, o.Status, o.BriefDescription, o.BriefDescriptionAr, o.Capabilities, o.Coverage,
+                o.Latitude, o.Longitude, o.Offerings, o.ContactName, o.ContactPhone, o.ContactEmail, o.PendingChange != null))]);
+
+        public Task<IReadOnlyList<Organization>> ListForReviewAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Organization>>([.. Items.Where(o => o.Status == OrganizationStatus.Pending || o.PendingChange is not null)]);
 
         public void Add(Organization entity) => Items.Add(entity);
 

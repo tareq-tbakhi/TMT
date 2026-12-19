@@ -13,4 +13,11 @@ public enum Capability
     Food,
     Water,
     AnimalRescue,
+    DebrisClearing,
+    PrimaryCare,
+    PsychosocialSupport,
+    NonFoodItems,
+    MedicinesAndSupplies,
+    Evacuation,
+    ExplosiveOrdnance,
 }

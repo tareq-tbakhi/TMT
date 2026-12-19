@@ -1,33 +1,41 @@
 <header class="page-header">
   <div>
     <h1>{{ t(editing() ? 'org.edit' : 'org.register') }}</h1>
-    <p>{{ t(editing() ? 'wizard.editNote' : 'wizard.pendingNote') }}</p>
+    <p>{{ t(own() ? 'wizard.ownNote' : editing() ? 'wizard.editNote' : 'wizard.pendingNote') }}</p>
   </div>
 </header>
 
 <section class="card wizard">
-  <p class="label">{{ t('wizard.step') }} {{ step() + 1 }} {{ t('wizard.of') }} {{ steps.length }}</p>
-  <div class="progress" role="progressbar" [attr.aria-valuenow]="step() + 1" aria-valuemin="1" [attr.aria-valuemax]="steps.length">
-    <span [style.inline-size.%]="((step() + 1) / steps.length) * 100"></span>
+  <p class="label">{{ t('wizard.step') }} {{ step() + 1 }} {{ t('wizard.of') }} {{ steps().length }}</p>
+  <div class="progress" role="progressbar" [attr.aria-valuenow]="step() + 1" aria-valuemin="1" [attr.aria-valuemax]="steps().length">
+    <span [style.inline-size.%]="((step() + 1) / steps().length) * 100"></span>
   </div>
-  <h2>{{ t(steps[step()]) }}</h2>
+  <h2>{{ t(stepKey()) }}</h2>
+  @if (loadError()) {
+    <p class="error" role="alert">{{ t('common.loadError') }}</p>
+  } @else if (!ready()) {
+    <p class="muted" role="status">{{ t('wizard.loadingProfile') }}</p>
+  } @else if (editing() && !own() && hasPendingChange()) {
+    <p class="warning" role="note">{{ t('wizard.pendingShownNote') }}</p>
+  }
 
-  @switch (step()) {
-    @case (0) {
+  @switch (stepKey()) {
+    @case ('wizard.basics') {
       <div class="pair">
         <div class="field">
           <label for="name">{{ t('org.name') }}</label>
-          <input id="name" maxlength="200" [value]="name()" (input)="name.set(inputValue($event))" required />
+          <input id="name" maxlength="200" [readOnly]="own()" [value]="name()" (input)="name.set(inputValue($event))" required />
         </div>
         <div class="field">
           <label for="name-ar">{{ t('org.nameAr') }}</label>
-          <input id="name-ar" dir="rtl" maxlength="200" [value]="nameAr()" (input)="nameAr.set(inputValue($event))" />
+          <input id="name-ar" dir="rtl" maxlength="200" [readOnly]="own()" [value]="nameAr()" (input)="nameAr.set(inputValue($event))" required />
         </div>
       </div>
       <div class="pair">
         <div class="field">
           <label for="type">{{ t('org.type') }}</label>
-          <select id="type" [disabled]="editing()" (change)="type.set($any(inputValue($event)))">
+          <select id="type" [disabled]="editing()" (change)="type.set($any(inputValue($event)) || null)" required>
+            <option value="" [selected]="type() === null">{{ t('org.chooseType') }}</option>
             @for (option of types; track option) {
               <option [value]="option" [selected]="option === type()">{{ language.label('type', option) }}</option>
             }
@@ -44,7 +52,7 @@
         </div>
       </div>
       @if (editing()) {
-        <p class="muted">{{ t('wizard.fixedNote') }}</p>
+        <p class="muted">{{ t(own() ? 'wizard.ownFixedNote' : 'wizard.fixedNote') }}</p>
       }
       <div class="field">
         <label for="brief">{{ t('org.brief') }}</label>
@@ -52,11 +60,15 @@
         <span id="brief-hint" class="muted">{{ t('wizard.briefHint') }} ({{ brief().length }}/160)</span>
       </div>
       <div class="field">
+        <label for="brief-ar">{{ t('org.briefAr') }} ({{ t('common.optional') }})</label>
+        <input id="brief-ar" dir="rtl" maxlength="160" [value]="briefAr()" (input)="briefAr.set(inputValue($event))" />
+      </div>
+      <div class="field">
         <label for="description">{{ t('org.description') }}</label>
         <textarea id="description" rows="4" maxlength="2000" [value]="description()" (input)="description.set(inputValue($event))"></textarea>
       </div>
     }
-    @case (1) {
+    @case ('wizard.howItWorks') {
       <fieldset class="group">
         <legend>{{ t('org.hours') }}</legend>
         <div class="chips">
@@ -83,8 +95,11 @@
         </div>
       </fieldset>
     }
-    @case (2) {
+    @case ('wizard.services') {
       <p class="muted">{{ t('wizard.servicesHint') }}</p>
+      @if (own()) {
+        <p class="warning" role="note">{{ t('wizard.reviewedNote') }}</p>
+      }
       <div class="chips">
         @for (capability of capabilityOptions; track capability) {
           <button type="button" class="chip" [attr.aria-pressed]="selectedCapabilities().has(capability)" (click)="toggleCapability(capability)">
@@ -95,13 +110,13 @@
       @for (capability of selectedCapabilities(); track capability) {
         <fieldset class="offering">
           <legend>{{ language.label('capability', capability) }}</legend>
-          @for (row of rowsOf(capability); track row.key) {
+          @for (row of rows().get(capability) ?? []; track row.key) {
             <div class="service-row">
               <div class="field">
                 <label [for]="'kind-' + row.key">{{ t('org.serviceKind') }}</label>
                 <select [id]="'kind-' + row.key" (change)="setOffering(row.key, 'kind', $event)">
                   <option value="">{{ t('org.notGiven') }}</option>
-                  @for (kind of kindsOf(capability); track kind.code) {
+                  @for (kind of kinds().get(capability) ?? []; track kind.code) {
                     <option [value]="kind.code" [selected]="kind.code === row.kind">{{ language.pick(kind) }}</option>
                   }
                 </select>
@@ -129,8 +144,11 @@
           <button type="button" class="btn" (click)="addOffering(capability)">{{ t('wizard.addService') }}</button>
         </fieldset>
       }
+      @if (duplicateService()) {
+        <p class="error" role="alert">{{ t('wizard.duplicateService') }}</p>
+      }
     }
-    @case (3) {
+    @case ('wizard.coverage') {
       <fieldset class="group">
         <legend>{{ t('org.coverage') }}</legend>
         <div class="chips">
@@ -166,7 +184,7 @@
       <p class="muted">{{ t('wizard.placing') }}: <strong>{{ targetName() }}</strong></p>
       <app-map-view class="pick-map" [pickable]="true" [picked]="mapPoint()" [markers]="placed()" [label]="targetName()" (pointPicked)="place($event)" />
     }
-    @case (4) {
+    @case ('wizard.fieldWork') {
       <label class="check">
         <input type="checkbox" [checked]="inField()" (change)="inField.set(!inField())" />
         {{ t('org.inField') }}
@@ -193,7 +211,7 @@
         <p class="muted">{{ t('wizard.fieldNote') }}</p>
       }
     }
-    @case (5) {
+    @case ('wizard.contact') {
       <fieldset class="group">
         <legend>{{ t('org.contact') }}</legend>
         <ng-container *ngTemplateOutlet="contactFields; context: { $implicit: focal, id: 'focal', required: true }" />
@@ -208,11 +226,11 @@
       </fieldset>
       <div class="field">
         <label for="registration-number">{{ t('org.registrationNumber') }}</label>
-        <input id="registration-number" maxlength="64" aria-describedby="registration-hint" [value]="registrationNumber()" (input)="registrationNumber.set(inputValue($event))" />
+        <input id="registration-number" maxlength="64" aria-describedby="registration-hint" [readOnly]="own()" [value]="registrationNumber()" (input)="registrationNumber.set(inputValue($event))" />
         <span id="registration-hint" class="muted">{{ t('wizard.registrationHint') }}</span>
       </div>
     }
-    @case (6) {
+    @case ('wizard.permissions') {
       <p class="muted">{{ t('wizard.permissionsHint') }}</p>
       <fieldset class="group">
         <legend>{{ t('org.modules') }}</legend>
@@ -237,6 +255,7 @@
             <button type="button" class="chip" [attr.aria-pressed]="sensitivity() === option" (click)="sensitivity.set(option)">{{ language.label('sensitivity', option) }}</button>
           }
         </div>
+        <p class="muted">{{ language.label('sensitivityHint', sensitivity()) }}</p>
       </fieldset>
       <div class="pair">
         <div class="field">
@@ -248,35 +267,64 @@
           <input id="partner-days" inputmode="numeric" dir="ltr" maxlength="3" [value]="partnerDays()" (input)="partnerDays.set(inputValue($event))" />
         </div>
       </div>
+      <p class="warning" role="note">{{ t('wizard.notEnforced') }}</p>
     }
-    @case (7) {
+    @case ('wizard.review') {
       <dl>
         <dt class="label">{{ t('org.name') }}</dt>
-        <dd>{{ name() }}@if (nameAr()) { · <span dir="rtl">{{ nameAr() }}</span> }</dd>
+        <dd>{{ name() }} · <span dir="rtl">{{ nameAr() }}</span></dd>
         <dt class="label">{{ t('org.type') }}</dt>
-        <dd>{{ language.label('type', type()) }} · {{ parentName() }}</dd>
+        <dd>{{ type() ? language.label('type', type()!) : '' }} · {{ parentName() }}</dd>
         <dt class="label">{{ t('org.brief') }}</dt>
-        <dd>{{ brief() }}</dd>
+        <dd>{{ brief() }}@if (briefAr()) { <br /><span dir="rtl">{{ briefAr() }}</span> }</dd>
+        @if (description()) {
+          <dt class="label">{{ t('org.description') }}</dt>
+          <dd class="prewrap">{{ description() }}</dd>
+        }
         <dt class="label">{{ t('org.hours') }}</dt>
         <dd>{{ language.label('hours', hours()) }}@if (activation()) { · {{ activation() }} }@if (responseMinutes()) { · {{ responseMinutes() }} {{ t('org.minutes') }} }</dd>
-        <dt class="label">{{ t('wizard.capabilities') }}</dt>
+        <dt class="label">{{ t('org.languages') }}</dt>
+        <dd>{{ language.list('lang', spokenLanguages()) }}</dd>
+        <dt class="label">{{ t('wizard.services') }}</dt>
         <dd>
           @for (row of offerings(); track row.key) {
-            <div>{{ language.label('capability', row.capability) }}@if (row.kind) { · {{ lookupName(row.kind) }} }: {{ row.description }}@if (row.capacity) { · {{ row.capacity }} @if (row.unit) { {{ lookupName(row.unit) }} } }</div>
+            <div>{{ language.label('capability', row.capability) }}@if (row.kind) { · {{ lookupName('ServiceKind', row.kind) }} }: {{ row.description }}@if (row.capacity) { · {{ row.capacity }} @if (row.unit) { {{ lookupName('CapacityUnit', row.unit) }} } }</div>
           } @empty {
             {{ t('org.notGiven') }}
           }
         </dd>
         <dt class="label">{{ t('org.coverage') }}</dt>
         <dd>{{ language.list('gov', coverage()) }}</dd>
-        <dt class="label">{{ t('org.sites') }}</dt>
-        <dd>{{ sites().length }}</dd>
+        @if (sites().length) {
+          <dt class="label">{{ t('org.sites') }}</dt>
+          <dd>@for (site of sites(); track site.key) { <div>{{ site.name }}@if (site.hours) { · {{ site.hours }} }</div> }</dd>
+        }
         <dt class="label">{{ t('wizard.fieldWork') }}</dt>
-        <dd>{{ t(inField() ? 'org.inFieldYes' : 'org.inFieldNo') }}</dd>
-        <dt class="label">{{ t('org.contact') }}</dt>
-        <dd>{{ focal().name }}<br /><span dir="ltr">{{ focal().phone }}</span> · <span dir="ltr">{{ focal().email }}</span></dd>
-        <dt class="label">{{ t('wizard.permissions') }}</dt>
-        <dd>{{ language.list('module', permittedModules()) }} · {{ language.label('sensitivity', sensitivity()) }} · {{ maxUsers() }} {{ t('org.userAccounts') }}</dd>
+        <dd>
+          {{ t(inField() ? 'org.inFieldYes' : 'org.inFieldNo') }}
+          @if (inField()) {
+            @for (code of teamTypes(); track code) { · {{ lookupName('TeamType', code) }} }
+            @if (staff()) { · {{ staff() }} {{ t('org.people') }} }
+            @if (mobileUnits()) { · {{ mobileUnits() }} {{ t('org.mobileUnits') }} }
+          }
+        </dd>
+        @for (entry of [{ key: 'org.contact', contact: focal() }, { key: 'org.adminContact', contact: adminContact() }, { key: 'org.escalationContact', contact: escalationContact() }]; track entry.key) {
+          @if (entry.contact.name) {
+            <dt class="label">{{ t($any(entry.key)) }}</dt>
+            <dd>{{ entry.contact.name }}<br /><span dir="ltr">{{ entry.contact.phone }}</span> · <span dir="ltr">{{ entry.contact.email }}</span></dd>
+          }
+        }
+        @if (registrationNumber()) {
+          <dt class="label">{{ t('org.registrationNumber') }}</dt>
+          <dd dir="ltr">{{ registrationNumber() }}</dd>
+        }
+        @if (!own()) {
+          <dt class="label">{{ t('wizard.permissions') }}</dt>
+          <dd>
+            {{ language.list('module', permittedModules()) }} · {{ language.label('sensitivity', sensitivity()) }} · {{ maxUsers() }} {{ t('org.userAccounts') }}
+            <br />{{ language.list('gov', permittedRegions()) }}
+          </dd>
+        }
       </dl>
       @if (selectedCapabilities().size === 0) {
         <p class="warning" role="note">{{ t('wizard.noCapabilities') }}</p>
@@ -290,14 +338,14 @@
 
   <footer class="buttons">
     @if (step() === 0) {
-      <a class="btn" routerLink="/organizations">{{ t('common.cancel') }}</a>
+      <a class="btn" [routerLink]="own() ? '/my-organization' : '/organizations'">{{ t('common.cancel') }}</a>
     } @else {
       <button type="button" class="btn" (click)="step.set(step() - 1)">{{ t('common.back') }}</button>
     }
-    @if (step() < steps.length - 1) {
+    @if (step() < steps().length - 1) {
       <button type="button" class="btn btn-primary" [disabled]="!canContinue()" (click)="step.set(step() + 1)">{{ t('common.next') }}</button>
     } @else {
-      <button type="button" class="btn btn-primary" [disabled]="submitting()" (click)="submit()">{{ t(editing() ? 'wizard.save' : 'wizard.submit') }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="submitting() || !ready()" (click)="submit()">{{ t(editing() ? 'wizard.save' : 'wizard.submit') }}</button>
     }
   </footer>
 </section>

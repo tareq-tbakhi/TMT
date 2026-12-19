@@ -11,7 +11,9 @@ namespace Medaigency.Api.IntegrationTests;
 public sealed class MemberApiTests : IDisposable
 {
     private static readonly string Organization = Guid.NewGuid().ToString();
-    private readonly ServiceHost<IdentityEndpointsMarker> _host = new(services => services.AddSingleton<IMemberService>(new AllowAll()));
+    private readonly ServiceHost<IdentityEndpointsMarker> _host = new(services => services
+        .AddSingleton<IMemberService>(new AllowAll())
+        .AddSingleton<ITeamService>(new AllowAllTeams()));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -53,6 +55,32 @@ public sealed class MemberApiTests : IDisposable
     public async Task Who_may_disable_members(string roles, HttpStatusCode expected) =>
         Assert.Equal(expected, (await _host.As(roles).PostAsync($"/users/{Guid.NewGuid()}/disable", null, Token)).StatusCode);
 
+    [Theory]
+    [InlineData("eoc-supervisor", "PUT", "/users/{0}", HttpStatusCode.Forbidden)]
+    [InlineData("crisis-coordinator", "POST", "/users/{0}/reset-sign-in", HttpStatusCode.Forbidden)]
+    [InlineData("eoc-supervisor", "POST", "/users/{0}/reset-sign-in", HttpStatusCode.Forbidden)]
+    [InlineData("org-admin", "POST", "/users/{0}/reset-sign-in", HttpStatusCode.OK)]
+    [InlineData("volunteer", "GET", "/teams?organizationId={0}", HttpStatusCode.Forbidden)]
+    [InlineData("eoc-supervisor", "GET", "/teams?organizationId={0}", HttpStatusCode.OK)]
+    [InlineData("eoc-supervisor", "POST", "/teams", HttpStatusCode.Forbidden)]
+    [InlineData("org-admin", "DELETE", "/teams/{0}", HttpStatusCode.NoContent)]
+    [InlineData("response-crew", "DELETE", "/teams/{0}", HttpStatusCode.Forbidden)]
+    public async Task Who_may_change_users_and_keep_teams(string roles, string method, string path, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), string.Format(System.Globalization.CultureInfo.InvariantCulture, path, Organization))
+        {
+            Content = method is "PUT" or "POST" ? JsonContent.Create(new { organizationId = Organization, role = "volunteer" }) : null,
+        };
+
+        var response = await _host.As(roles).SendAsync(request, Token);
+
+        Assert.Equal(expected, response.StatusCode);
+        if (path.EndsWith("reset-sign-in", StringComparison.Ordinal) && expected == HttpStatusCode.OK)
+        {
+            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        }
+    }
+
     public void Dispose() => _host.Dispose();
 
     private sealed class AllowAll : IMemberService
@@ -65,10 +93,30 @@ public sealed class MemberApiTests : IDisposable
 
         public Task<Result<AddedMemberDto>> AddAsync(AddMemberCommand command, CancellationToken cancellationToken) =>
             Task.FromResult(Result<AddedMemberDto>.Success(new(
-                new MemberDto(Guid.NewGuid(), command.OrganizationId, command.Email, command.FirstName, command.LastName, command.Role, false, DateTimeOffset.UnixEpoch),
+                new MemberDto(Guid.NewGuid(), command.OrganizationId, command.Email, command.FirstName, command.LastName, command.Role, false, DateTimeOffset.UnixEpoch, null, [], null, null),
                 "one-time")));
+
+        public Task<Result<MemberDto>> UpdateAsync(Guid memberId, UpdateMemberCommand command, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<MemberDto>.Success(new MemberDto(memberId, Guid.Empty, "a@b.ps", "A", "B", command.Role, false, DateTimeOffset.UnixEpoch, null, [], null, null)));
 
         public Task<Result> SetDisabledAsync(Guid memberId, bool disabled, CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success());
+
+        public Task<Result<SignInResetDto>> ResetSignInAsync(Guid memberId, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<SignInResetDto>.Success(new("one-time")));
+    }
+
+    private sealed class AllowAllTeams : ITeamService
+    {
+        public Task<Result<IReadOnlyList<TeamDto>>> ListAsync(Guid organizationId, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<IReadOnlyList<TeamDto>>.Success([]));
+
+        public Task<Result<TeamDto>> CreateAsync(TeamCommand command, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<TeamDto>.Failure(Error.NotFound));
+
+        public Task<Result<TeamDto>> UpdateAsync(Guid id, TeamCommand command, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<TeamDto>.Failure(Error.NotFound));
+
+        public Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Result.Success());
     }
 }

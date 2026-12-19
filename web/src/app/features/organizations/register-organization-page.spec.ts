@@ -9,7 +9,7 @@ import { RegisterOrganizationPage } from './register-organization-page';
 describe('RegisterOrganizationPage', () => {
   const stored = {
     id: 'pcd', name: 'Palestinian Civil Defence', nameAr: 'الدفاع المدني الفلسطيني', type: 'Agency', parentId: null, status: 'Approved',
-    briefDescription: 'Fire and rescue.', description: null, hours: 'Always', activation: 'Call 102', responseMinutes: 15, languages: ['ar'],
+    briefDescription: 'Fire and rescue.', briefDescriptionAr: null, description: null, hours: 'Always', activation: 'Call 102', responseMinutes: 15, languages: ['ar'],
     capabilities: ['FireAndRescue'], coverage: ['nablus'], contactName: 'Duty officer', contactPhone: '+970 9 000 0000', contactEmail: 'ops@pcd.ps',
     adminContact: null, escalationContact: null, registrationNumber: null, latitude: 32.22, longitude: 35.26,
     offerings: [{ capability: 'FireAndRescue', kind: 'fire-engine', description: 'Engines', capacity: 5, unit: 'vehicles' }],
@@ -25,7 +25,7 @@ describe('RegisterOrganizationPage', () => {
       providers: [
         provideRouter([{ path: 'organizations', children: [] }]),
         { provide: LookupsApi, useValue: { list: () => of([]) } },
-        { provide: OrganizationsApi, useValue: { list: () => of([stored]), update: (_: string, c: RegisterOrganization) => (sent.push(c), of(stored)) } },
+        { provide: OrganizationsApi, useValue: { list: () => of([stored]), get: () => of(stored), update: (_: string, c: RegisterOrganization) => (sent.push(c), of(stored)) } },
       ],
     });
     const fixture = TestBed.createComponent(RegisterOrganizationPage);

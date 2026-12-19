@@ -9,6 +9,17 @@ service OrganizationDirectory {
   rpc GetOrganization (GetOrganizationRequest) returns (OrganizationReply);
   // Approved organisations with the profile the incident router needs.
   rpc ListApproved (ListApprovedRequest) returns (ApprovedOrganizations);
+  // Codes of the active lookups of one kind (such as Skill), for services that store them.
+  rpc ListLookupCodes (ListLookupCodesRequest) returns (LookupCodes);
+}
+
+message ListLookupCodesRequest {
+  // A lookup kind: ServiceKind, CapacityUnit, TeamType or Skill.
+  string kind = 1;
+}
+
+message LookupCodes {
+  repeated string codes = 1;
 }
 
 message GetOrganizationRequest {
@@ -29,6 +40,10 @@ message OrganizationReply {
   bool chain_approved = 8;
   // How many user accounts BZU allows the organisation.
   int32 max_users = 9;
+  // Governorate codes it works in: where its field teams may be based.
+  repeated string coverage = 10;
+  // Team type codes it declared for its field work: the types its field teams may have.
+  repeated string field_team_types = 11;
 }
 
 message ListApprovedRequest {

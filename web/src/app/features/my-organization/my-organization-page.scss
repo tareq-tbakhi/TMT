@@ -1,0 +1,8 @@
+.brief { font-weight: 550; margin-block: var(--space-2) var(--space-4); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-3); margin-block-end: var(--space-4); }
+.facts div { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--t-border); border-radius: 8px; }
+.facts strong { font-size: 1.25rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
+dd { margin: 0; }
+.notice { padding: var(--space-3) var(--space-4); border-radius: 8px; background: var(--t-surface-2); margin-block-end: var(--space-4); }
+.disabled { pointer-events: none; opacity: 0.5; }

@@ -31,6 +31,7 @@
             <th scope="col">{{ t('users.name') }}</th>
             <th scope="col">{{ t('users.email') }}</th>
             <th scope="col">{{ t('users.role') }}</th>
+            <th scope="col">{{ t('users.team') }}</th>
             <th scope="col">{{ t('users.status') }}</th>
             @if (canManage()) {
               <th scope="col"><span class="visually-hidden">{{ t('users.actions') }}</span></th>
@@ -38,31 +39,52 @@
           </tr>
         </thead>
         <tbody>
-          @for (member of members.value() ?? []; track member.id) {
+          @for (member of memberList(); track member.id) {
             <tr>
-              <td>{{ member.firstName }} {{ member.lastName }}</td>
+              <td>
+                {{ member.firstName }} {{ member.lastName }}
+                @if (member.phone) {
+                  <br /><span class="muted" dir="ltr">{{ member.phone }}</span>
+                }
+              </td>
               <td><span dir="ltr">{{ member.email }}</span></td>
-              <td>{{ language.label('role', member.role) }}</td>
+              <td>
+                {{ language.label('role', member.role) }}
+                @if (member.skills.length) {
+                  <br /><span class="muted">{{ skills(member) }}</span>
+                }
+              </td>
+              <td>{{ teamName(member.teamId) }}</td>
               <td>
                 <span class="badge" [class.badge-Approved]="!member.isDisabled" [class.badge-Suspended]="member.isDisabled">
                   {{ t(member.isDisabled ? 'users.disabled' : 'users.active') }}
                 </span>
+                @if (member.accessUntil) {
+                  <br /><span class="muted">{{ t('users.until') }} {{ language.date(member.accessUntil) }}</span>
+                }
               </td>
               @if (canManage()) {
                 <td>
-                  @if (canToggle(member)) {
-                    <button type="button" class="btn" [class.btn-danger]="!member.isDisabled" [disabled]="busy()" (click)="toggle(member)">
-                      {{ t(member.isDisabled ? 'users.enable' : 'users.disable') }}
-                    </button>
+                  @if (canChange(member)) {
+                    <div class="row-actions">
+                      <button type="button" class="btn" [disabled]="busy()" (click)="startEdit(member)">{{ t('users.edit') }}</button>
+                      <button type="button" class="btn" [disabled]="busy() || member.isDisabled" (click)="askReset(member)">{{ t('users.resetSignIn') }}</button>
+                      <button type="button" class="btn" [class.btn-danger]="!member.isDisabled" [disabled]="busy()" (click)="toggle(member)">
+                        {{ t(member.isDisabled ? 'users.enable' : 'users.disable') }}
+                      </button>
+                    </div>
                   }
                 </td>
               }
             </tr>
           } @empty {
-            <tr><td [attr.colspan]="canManage() ? 5 : 4" class="muted">{{ t('users.empty') }}</td></tr>
+            <tr><td [attr.colspan]="canManage() ? 6 : 5" class="muted">{{ t('users.empty') }}</td></tr>
           }
         </tbody>
       </table>
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
     }
   </section>
 
@@ -86,6 +108,10 @@
             <input id="email" type="email" dir="ltr" autocomplete="off" maxlength="254" required [value]="email()" (input)="email.set(inputValue($event))" />
           </div>
           <div class="field">
+            <label for="phone">{{ t('users.phone') }} ({{ t('common.optional') }})</label>
+            <input id="phone" type="tel" dir="ltr" autocomplete="off" maxlength="32" [value]="phone()" (input)="phone.set(inputValue($event))" />
+          </div>
+          <div class="field">
             <label for="role">{{ t('users.role') }}</label>
             <select id="role" [value]="role()" (change)="role.set(inputValue($event))">
               @for (option of assignableRoles(); track option) {
@@ -93,7 +119,11 @@
               }
             </select>
           </div>
-          <p class="muted hint">{{ t('users.mfaHint') }}</p>
+          <div class="field">
+            <label for="access-until">{{ t('users.accessUntil') }}@if (!isVolunteer(role())) { ({{ t('common.optional') }}) }</label>
+            <input id="access-until" type="date" [min]="today" [max]="lastDay" [required]="isVolunteer(role())" [value]="accessUntil()" (input)="accessUntil.set(inputValue($event))" />
+          </div>
+          <p class="muted hint">{{ t('users.mfaHint') }} {{ t('users.accessUntilHint') }}</p>
           <button type="submit" class="btn btn-primary" [disabled]="!canAdd()">{{ t('users.add') }}</button>
         </form>
       }
@@ -102,15 +132,88 @@
     <p class="muted">{{ t('users.readOnly') }}</p>
   }
 
-  @if (error(); as message) {
-    <p class="error" role="alert">{{ message }}</p>
-  }
+  <app-field-teams
+    [organizationId]="selectedId()"
+    [teams]="teamList()"
+    [members]="memberList()"
+    [coverage]="coverage()"
+    [teamTypes]="teamTypes()"
+    [lookups]="lookups()"
+    [canManage]="canManage()"
+    (saved)="teamSaved($event)"
+    (removed)="teamRemoved($event)"
+  />
 }
+
+<dialog #editDialog aria-labelledby="edit-title" (close)="editing.set(null)">
+  @if (editing(); as form) {
+    <h2 id="edit-title">{{ t('users.editTitle') }}</h2>
+    <p>{{ form.member.firstName }} {{ form.member.lastName }} · <span dir="ltr">{{ form.member.email }}</span></p>
+    <form (submit)="saveEdit($event)">
+      <div class="field">
+        <label for="edit-role">{{ t('users.role') }}</label>
+        <select id="edit-role" (change)="setEdit('role', inputValue($event))">
+          @for (option of editRoles(); track option) {
+            <option [value]="option" [selected]="option === form.role">{{ language.label('role', option) }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="edit-team">{{ t('users.team') }}</label>
+        <select id="edit-team" (change)="setEdit('teamId', inputValue($event) || null)">
+          <option value="" [selected]="!form.teamId">{{ t('users.noTeam') }}</option>
+          @for (team of teamList(); track team.id) {
+            <option [value]="team.id" [selected]="team.id === form.teamId">{{ team.name }}</option>
+          }
+        </select>
+      </div>
+      <fieldset class="group">
+        <legend>{{ t('users.skills') }}</legend>
+        <div class="chips">
+          @for (code of editSkills(); track code) {
+            <button type="button" class="chip" [attr.aria-pressed]="form.skills.includes(code)" (click)="toggleSkill(code)">{{ skillName(code) }}</button>
+          }
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="edit-phone">{{ t('users.phone') }}</label>
+        <input id="edit-phone" type="tel" dir="ltr" maxlength="32" autocomplete="off" [value]="form.phone ?? ''" (input)="setEdit('phone', inputValue($event))" />
+      </div>
+      <div class="field">
+        <label for="edit-until">{{ t('users.accessUntil') }}</label>
+        <input id="edit-until" type="date" [min]="today" [max]="lastDay" [required]="isVolunteer(form.role)" [value]="form.accessUntil ?? ''" (input)="setEdit('accessUntil', inputValue($event) || null)" />
+        <span class="muted">{{ t('users.accessUntilHint') }}</span>
+      </div>
+      @if (form.role !== form.member.role) {
+        <p class="warning" role="note">{{ t('users.roleChangeNote') }}</p>
+      }
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      <footer class="buttons">
+        <button type="button" class="btn" (click)="editDialog.close()">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="!canSaveEdit()">{{ t('users.save') }}</button>
+      </footer>
+    </form>
+  }
+</dialog>
+
+<dialog #resetDialog aria-labelledby="reset-title" (close)="resetting.set(null)">
+  @if (resetting(); as member) {
+    <h2 id="reset-title">{{ t('users.resetSignIn') }}</h2>
+    <p>{{ member.firstName }} {{ member.lastName }} · <span dir="ltr">{{ member.email }}</span></p>
+    <p>{{ t('users.resetConfirm') }}</p>
+    <footer class="buttons">
+      <button type="button" class="btn" (click)="resetDialog.close()">{{ t('common.cancel') }}</button>
+      <button type="button" class="btn btn-danger" (click)="reset()">{{ t('users.resetSignIn') }}</button>
+    </footer>
+  }
+</dialog>
 
 <!-- Escape does not close it: the password is shown only once, so it closes only from Done. -->
 <dialog #passwordDialog aria-labelledby="password-title" (cancel)="$event.preventDefault()" (close)="oneTimePassword.set(null)">
   @if (oneTimePassword(); as shown) {
-    <h2 id="password-title">{{ t('users.created') }}</h2>
+    <h2 id="password-title">{{ t(shown.title) }}</h2>
     <p>{{ shown.name }} · <span dir="ltr">{{ shown.email }}</span></p>
     <p class="label">{{ t('users.oneTimePassword') }}</p>
     <p class="password" dir="ltr">{{ shown.password }}</p>

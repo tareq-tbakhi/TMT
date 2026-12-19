@@ -15,6 +15,7 @@ public sealed class MemberServiceTests
     private readonly FakeProfiles _profiles = new();
     private readonly FakeDirectory _directory = new();
     private readonly FakeIdentityProvider _keycloak = new();
+    private readonly FakeTeams _teams = new();
 
     public MemberServiceTests()
     {
@@ -22,7 +23,7 @@ public sealed class MemberServiceTests
         _directory.Items[Directorate] = new(Directorate, "Nablus Health Directorate", "Agency", "Approved", [Ministry], ["MedicalEmergency"], true, 10);
         _directory.Items[OtherAgency] = new(OtherAgency, "Civil Defence", "Agency", "Approved", [], ["FireAndRescue"], true, 10);
         _directory.Items[PendingNgo] = new(PendingNgo, "New NGO", "Ngo", "Pending", [], ["Shelter"], false, 10);
-        _profiles.Add(UserProfile.Create("org-admin-1", Ministry, "admin@moh.ps", "Org", "Admin", RoleTemplates.OrgAdmin, "system", DateTimeOffset.UnixEpoch));
+        _profiles.Add(UserProfile.Create("org-admin-1", Ministry, "admin@moh.ps", "Org", "Admin", new MemberDetails(RoleTemplates.OrgAdmin, null, null, null, null), "system", DateTimeOffset.UnixEpoch));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -84,7 +85,7 @@ public sealed class MemberServiceTests
     [Fact]
     public async Task Users_cannot_be_added_to_an_organisation_that_is_not_approved()
     {
-        var result = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v@ngo.ps", "A", "B", "volunteer"), Ct);
+        var result = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v@ngo.ps", "A", "B", "shelter-focal-point"), Ct);
 
         Assert.Equal(Error.ConflictCode, result.Error?.Code);
         Assert.Empty(_keycloak.Created);
@@ -170,7 +171,7 @@ public sealed class MemberServiceTests
     [Fact]
     public async Task Only_the_system_admin_disables_an_org_admin()
     {
-        var peer = UserProfile.Create("org-admin-2", Ministry, "admin2@moh.ps", "Peer", "Admin", RoleTemplates.OrgAdmin, "system", DateTimeOffset.UnixEpoch);
+        var peer = UserProfile.Create("org-admin-2", Ministry, "admin2@moh.ps", "Peer", "Admin", new MemberDetails(RoleTemplates.OrgAdmin, null, null, null, null), "system", DateTimeOffset.UnixEpoch);
         _profiles.Add(peer);
 
         var byPeer = await Service(OrgAdmin).SetDisabledAsync(peer.Id, disabled: true, Ct);
@@ -207,7 +208,7 @@ public sealed class MemberServiceTests
     [Fact]
     public async Task An_org_admin_cannot_disable_a_platform_user_in_their_organisation()
     {
-        var supervisor = UserProfile.Create("eoc-9", Ministry, "eoc@moh.ps", "Eoc", "Lead", "eoc-supervisor", "system", DateTimeOffset.UnixEpoch);
+        var supervisor = UserProfile.Create("eoc-9", Ministry, "eoc@moh.ps", "Eoc", "Lead", new MemberDetails("eoc-supervisor", null, null, null, null), "system", DateTimeOffset.UnixEpoch);
         _profiles.Add(supervisor);
 
         var result = await Service(OrgAdmin).SetDisabledAsync(supervisor.Id, disabled: true, Ct);
@@ -219,7 +220,7 @@ public sealed class MemberServiceTests
     [Fact]
     public async Task Nobody_disables_their_own_account()
     {
-        var self = UserProfile.Create("sys-1", Ministry, "sys@moh.ps", "Sys", "Admin", "decision-maker", "system", DateTimeOffset.UnixEpoch);
+        var self = UserProfile.Create("sys-1", Ministry, "sys@moh.ps", "Sys", "Admin", new MemberDetails("decision-maker", null, null, null, null), "system", DateTimeOffset.UnixEpoch);
         _profiles.Add(self);
 
         var result = await Service(SystemAdmin).SetDisabledAsync(self.Id, disabled: true, Ct);
@@ -227,6 +228,76 @@ public sealed class MemberServiceTests
         Assert.Equal(Error.ConflictCode, result.Error?.Code);
         Assert.Empty(_keycloak.Toggled);
     }
+
+    [Fact]
+    public async Task An_org_admin_changes_a_members_role_team_and_skills_and_keycloak_follows()
+    {
+        var team = FieldTeam.Create(Directorate, new("Ambulance 1", "ambulance-crew", "nablus", null, TeamStatus.Available), new(["nablus"], ["ambulance-crew"]), "x", Now).Value!;
+        _teams.Add(team);
+        var added = await Service(SystemAdmin).AddAsync(new(Directorate, "cc@moh.ps", "Sami", "Odeh", "crisis-coordinator"), Ct);
+
+        var result = await Service(OrgAdmin).UpdateAsync(added.Value!.Member.Id, new("response-crew", team.Id, ["paramedic"], "+970 59 000 0000", null), Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(("kc-1", "crisis-coordinator", "response-crew"), Assert.Single(_keycloak.RoleChanges));
+        Assert.Equal(team.Id, result.Value.TeamId);
+        Assert.Equal(["paramedic"], result.Value.Skills);
+    }
+
+    [Fact]
+    public async Task Role_and_details_changes_are_checked_like_new_members()
+    {
+        var other = FieldTeam.Create(OtherAgency, new("Engine 1", "fire-crew", "hebron", null, TeamStatus.Available), new(["hebron"], ["fire-crew"]), "x", Now).Value!;
+        _teams.Add(other);
+        var added = await Service(SystemAdmin).AddAsync(new(Directorate, "cc@moh.ps", "Sami", "Odeh", "crisis-coordinator"), Ct);
+        var id = added.Value!.Member.Id;
+
+        Assert.Equal(Error.ValidationCode, (await Service(OrgAdmin).UpdateAsync(id, new(RoleTemplates.OrgAdmin, null, null, null, null), Ct)).Error?.Code);
+        Assert.Equal(Error.ValidationCode, (await Service(OrgAdmin).UpdateAsync(id, new("crisis-coordinator", other.Id, null, null, null), Ct)).Error?.Code);
+        Assert.Equal(Error.ValidationCode, (await Service(OrgAdmin).UpdateAsync(id, new("crisis-coordinator", null, ["juggler"], null, null), Ct)).Error?.Code);
+        Assert.Equal(Error.ValidationCode, (await Service(OrgAdmin).UpdateAsync(id, new("crisis-coordinator", null, null, "call me", null), Ct)).Error?.Code);
+        _directory.Skills = null;
+        Assert.Equal(Error.ConflictCode, (await Service(OrgAdmin).UpdateAsync(id, new("crisis-coordinator", null, ["driver"], null, null), Ct)).Error?.Code);
+        Assert.Empty(_keycloak.RoleChanges);
+    }
+
+    [Fact]
+    public async Task Volunteers_need_an_end_date_and_cannot_be_enabled_after_it()
+    {
+        _directory.Items[PendingNgo] = _directory.Items[PendingNgo] with { Status = "Approved", ChainApproved = true };
+        var without = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v1@ngo.ps", "A", "B", RoleTemplates.Volunteer), Ct);
+        var tooLate = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v2@ngo.ps", "A", "B", RoleTemplates.Volunteer, AccessUntil: Today.AddDays(400)), Ct);
+        var good = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v3@ngo.ps", "A", "B", RoleTemplates.Volunteer, AccessUntil: Today.AddDays(30)), Ct);
+
+        Assert.Equal(Error.ValidationCode, without.Error?.Code);
+        Assert.Equal(Error.ValidationCode, tooLate.Error?.Code);
+        Assert.True(good.IsSuccess);
+
+        var member = _profiles.Items.Single(p => p.Email == "v3@ngo.ps");
+        member.Expire(Now.AddDays(31));
+        Assert.Equal(Error.ConflictCode, member.SetDisabled(false, "sys-1", Now.AddDays(31)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_reset_gives_a_new_one_time_password_but_not_to_yourself_or_a_peer_admin()
+    {
+        var added = await Service(SystemAdmin).AddAsync(new(Directorate, "cc@moh.ps", "Sami", "Odeh", "crisis-coordinator"), Ct);
+        var peer = UserProfile.Create("org-admin-2", Ministry, "admin2@moh.ps", "Peer", "Admin", new MemberDetails(RoleTemplates.OrgAdmin, null, null, null, null), "system", DateTimeOffset.UnixEpoch);
+        _profiles.Add(peer);
+
+        var reset = await Service(OrgAdmin).ResetSignInAsync(added.Value!.Member.Id, Ct);
+        var self = await Service(OrgAdmin).ResetSignInAsync(_profiles.Items[0].Id, Ct);
+        var byPeer = await Service(OrgAdmin).ResetSignInAsync(peer.Id, Ct);
+
+        Assert.Equal(16, reset.Value?.TemporaryPassword.Length);
+        Assert.Equal(["kc-1"], _keycloak.Resets);
+        Assert.Equal(Error.ConflictCode, self.Error?.Code);
+        Assert.Equal(Error.ConflictCode, byPeer.Error?.Code);
+    }
+
+    private static DateTimeOffset Now => DateTimeOffset.UtcNow;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     private static FakeUser SystemAdmin => new("sys-1", "system-admin");
 
@@ -242,6 +313,7 @@ public sealed class MemberServiceTests
             .AddSingleton<IUnitOfWork>(_profiles)
             .AddSingleton<IOrganizationDirectory>(_directory)
             .AddSingleton<IIdentityProvider>(_keycloak)
+            .AddSingleton<IFieldTeamRepository>(_teams)
             .BuildServiceProvider()
             .GetRequiredService<IMemberService>();
 }

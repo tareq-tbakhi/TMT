@@ -9,7 +9,9 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         return services
+            .AddScoped<OrganizationAccess>()
             .AddScoped<IProfileService, ProfileService>()
-            .AddScoped<IMemberService, MemberService>();
+            .AddScoped<IMemberService, MemberService>()
+            .AddScoped<ITeamService, TeamService>();
     }
 }

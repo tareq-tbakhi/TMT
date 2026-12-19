@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Medaigency.Organizations.Application;
 using Medaigency.Organizations.Domain;
 using Medaigency.ServiceDefaults;
+using Medaigency.SharedKernel;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Medaigency.Organizations.Api;
@@ -18,6 +19,27 @@ internal static class OrganizationEndpoints
         organizations.MapGet("/", (OrganizationStatus? status, ClaimsPrincipal user, IOrganizationService queries, CancellationToken cancellationToken) =>
             queries.ListAsync(Managers.Any(user.IsInRole) ? status : OrganizationStatus.Approved, cancellationToken));
 
+        // The platform's review queue: pending registrations and waiting change requests, in full.
+        organizations.MapGet("/review", (IOrganizationService queries, CancellationToken cancellationToken) => queries.ListForReviewAsync(cancellationToken))
+            .RequireAuthorization(policy => policy.RequireRole(Managers));
+
+        // One profile: in full for the platform and for the organisation's own admin; others see an approved
+        // organisation without its extra contacts, vetting data, permissions or requests.
+        organizations.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal user, IOrganizationService queries, CancellationToken cancellationToken) =>
+        {
+            var result = await queries.GetAsync(id, cancellationToken);
+            if (!result.IsSuccess)
+            {
+                return result.Error.ToProblem();
+            }
+
+            var full = Managers.Any(user.IsInRole)
+                || (user.IsInRole(MedaigencyRoles.OrgAdmin) && user.Organization() is { } root && await queries.IsWithinAsync(id, root, cancellationToken));
+            return full ? Results.Ok(result.Value)
+                : result.Value.Status == OrganizationStatus.Approved ? Results.Ok(result.Value.Public())
+                : Error.NotFound.ToProblem();
+        });
+
         // Registration: EOC Supervisor (R03) and System Administrator (R11), per FR-ADMIN-09.
         organizations.MapPost("/", async (RegisterOrganizationCommand command, ClaimsPrincipal user, IOrganizationCommands commands, CancellationToken cancellationToken) =>
             {
@@ -31,6 +53,17 @@ internal static class OrganizationEndpoints
                 (await commands.UpdateAsync(id, command, user.Subject(), cancellationToken)).ToHttpResult())
             .RequireAuthorization(policy => policy.RequireRole(Managers));
 
+        // The stakeholder's own workspace: an organisation admin, for its organisation and the units below it.
+        var own = organizations.MapGroup("/").RequireAuthorization(policy => policy.RequireRole(MedaigencyRoles.OrgAdmin));
+
+        own.MapGet("/mine", async (ClaimsPrincipal user, IOrganizationService queries, CancellationToken cancellationToken) =>
+            user.Organization() is { } organization ? Results.Ok(await queries.ListWithinAsync(organization, cancellationToken)) : Results.Ok(Array.Empty<OrganizationDto>()));
+
+        own.MapPut("/{id:guid}/profile", async (Guid id, RegisterOrganizationCommand command, ClaimsPrincipal user, IOrganizationCommands commands, CancellationToken cancellationToken) =>
+            user.Organization() is { } organization
+                ? (await commands.UpdateOwnAsync(id, command, user.Subject(), organization, cancellationToken)).ToHttpResult()
+                : Error.NotFound.ToProblem());
+
         // Status decisions: EOC Supervisor (R03) only.
         var decisions = organizations.MapGroup("/{id:guid}").RequireAuthorization(policy => policy.RequireRole(MedaigencyRoles.EocSupervisor));
 
@@ -42,6 +75,12 @@ internal static class OrganizationEndpoints
 
         decisions.MapPost("/suspend", async (Guid id, DecisionCommand command, ClaimsPrincipal user, IOrganizationCommands commands, CancellationToken cancellationToken) =>
             (await commands.SuspendAsync(id, command, user.Subject(), cancellationToken)).ToHttpResult());
+
+        decisions.MapPost("/changes/approve", async (Guid id, ClaimsPrincipal user, IOrganizationCommands commands, CancellationToken cancellationToken) =>
+            (await commands.ApproveChangeAsync(id, user.Subject(), cancellationToken)).ToHttpResult());
+
+        decisions.MapPost("/changes/reject", async (Guid id, DecisionCommand command, ClaimsPrincipal user, IOrganizationCommands commands, CancellationToken cancellationToken) =>
+            (await commands.RejectChangeAsync(id, command, user.Subject(), cancellationToken)).ToHttpResult());
 
         decisions.MapPost("/reinstate", async (Guid id, ClaimsPrincipal user, IOrganizationCommands commands, CancellationToken cancellationToken) =>
             (await commands.ReinstateAsync(id, user.Subject(), cancellationToken)).ToHttpResult());
@@ -66,6 +105,10 @@ internal static class OrganizationEndpoints
         admin.MapPut("/{id:guid}", async (Guid id, UpdateLookupCommand command, ILookupService service, CancellationToken cancellationToken) =>
             (await service.UpdateAsync(id, command, cancellationToken)).ToHttpResult());
     }
+
+    /// <summary>The caller's organisation: the org_id claim Keycloak adds from the admin-only organization_id attribute.</summary>
+    private static Guid? Organization(this ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirst("org_id")?.Value, out var id) ? id : null;
 
     /// <summary>Keycloak subject of the signed-in caller. Authorization has already required a valid token.</summary>
     private static string Subject(this ClaimsPrincipal user) =>

@@ -1,7 +1,7 @@
-import { Organization } from './organization.models';
+import { OrganizationSummary } from './organization.models';
 import { buildTree } from './organization-tree';
 
-const organization = (id: string, parentId: string | null) => ({ id, name: id, type: 'Ministry', parentId, status: 'Approved' }) as Organization;
+const organization = (id: string, parentId: string | null) => ({ id, name: id, type: 'Ministry', parentId, status: 'Approved' }) as OrganizationSummary;
 
 describe('buildTree', () => {
   it('nests children under their parent', () => {

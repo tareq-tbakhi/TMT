@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { of } from 'rxjs';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { Language } from '../../core/i18n/language';
 import { TranslationKey } from '../../core/i18n/translations';
 import { inputValue } from '../../shared/input-value';
 import { MapMarker, MapPoint, MapView } from '../../shared/map/map-view';
-import { LookupsApi } from './lookups.api';
+import { Lookup, LookupKind, LookupsApi, lookupName } from './lookups.api';
 import {
   Capability, Contact, DataSensitivity, Governorate, OperatingHours, Organization, OrganizationType, RegisterOrganization,
   capabilities, governorates, languages, modules, operatingHours, organizationTypes, sensitivities,
@@ -21,9 +22,16 @@ interface ContactForm { name: string; phone: string; email: string }
 const emptyContact: ContactForm = { name: '', phone: '', email: '' };
 const emailPattern = /^[^\s@"]+@[^\s@"]+\.[^\s@"]+$/;
 
+const defaultMaxUsers = 25;
+
+/** Arabic-Indic digits (٠-٩, ۰-۹) as ASCII, so numbers typed on an Arabic keyboard are accepted. */
+function asciiDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String((d.charCodeAt(0) & 0xf) % 10));
+}
+
 /** A whole number up to `max`, or null when blank or not a number. */
 function whole(value: string, max: number): number | null {
-  const text = value.trim();
+  const text = asciiDigits(value).trim();
   return /^\d{1,7}$/.test(text) && Number(text) <= max ? Number(text) : null;
 }
 
@@ -33,7 +41,7 @@ function blankOrWhole(value: string, max: number): boolean {
 }
 
 function contactIsValid(c: ContactForm): boolean {
-  return c.name.trim().length > 0 && (c.phone.match(/\d/g)?.length ?? 0) >= 6 && emailPattern.test(c.email.trim());
+  return c.name.trim().length > 0 && (asciiDigits(c.phone).match(/\d/g)?.length ?? 0) >= 6 && emailPattern.test(c.email.trim());
 }
 
 function isBlank(c: ContactForm): boolean {
@@ -41,7 +49,7 @@ function isBlank(c: ContactForm): boolean {
 }
 
 function toContact(c: ContactForm): Contact | null {
-  return isBlank(c) ? null : { name: c.name.trim(), phone: c.phone.trim(), email: c.email.trim() };
+  return isBlank(c) ? null : { name: c.name.trim(), phone: asciiDigits(c.phone).trim(), email: c.email.trim() };
 }
 
 function fromContact(c: Contact | null): ContactForm {
@@ -69,7 +77,10 @@ export class RegisterOrganizationPage {
 
   /** Set from the address (/organizations/:id/edit) when editing. */
   readonly id = input<string>();
+  /** Route data: 'own' when an organisation admin edits its own profile from its workspace. */
+  readonly mode = input<'platform' | 'own'>('platform');
   protected readonly editing = computed(() => !!this.id());
+  protected readonly own = computed(() => this.mode() === 'own');
 
   protected readonly types = organizationTypes;
   protected readonly capabilityOptions = capabilities;
@@ -78,28 +89,67 @@ export class RegisterOrganizationPage {
   protected readonly languageOptions = languages;
   protected readonly moduleOptions = modules;
   protected readonly sensitivityOptions = sensitivities;
-  protected readonly steps: TranslationKey[] = [
-    'wizard.basics', 'wizard.howItWorks', 'wizard.capabilities', 'wizard.coverage', 'wizard.fieldWork', 'wizard.contact', 'wizard.permissions', 'wizard.review',
-  ];
+  /** BZU's permissions are not the stakeholder's to change, so its own edit skips that step. */
+  protected readonly steps = computed<TranslationKey[]>(() => [
+    'wizard.basics', 'wizard.howItWorks', 'wizard.services', 'wizard.coverage', 'wizard.fieldWork', 'wizard.contact',
+    ...(this.own() ? [] : ['wizard.permissions' as const]), 'wizard.review',
+  ]);
+  protected readonly stepKey = computed(() => this.steps()[this.step()]);
 
-  protected readonly organizations = rxResource({ stream: () => this.api.list() });
+  /** Parents to pick and their names; an organisation admin never picks one, so its workspace skips the list. */
+  protected readonly organizations = rxResource({ params: () => !this.own(), stream: ({ params }) => (params ? this.api.list() : of([])) });
   protected readonly approvedParents = computed(() => (this.organizations.value() ?? []).filter((o) => o.status === 'Approved' && o.id !== this.id()));
+  /** The stored profile when editing. */
+  private readonly stored = rxResource({ params: () => this.id(), stream: ({ params }) => (params ? this.api.get(params) : of(null)) });
+  /** The organisation the form holds; saving waits until it is the one in the address. */
+  private readonly filledFor = signal<string | null>(null);
+  protected readonly loadError = computed(() => !!this.stored.error());
+  protected readonly ready = computed(() => !this.id() || this.filledFor() === this.id());
+  protected readonly hasPendingChange = computed(() => !!(this.stored.hasValue() && this.stored.value()?.pendingChange));
+
   private readonly lookupsApi = inject(LookupsApi);
   private readonly lookups = rxResource({ stream: () => this.lookupsApi.list() });
   private readonly activeLookups = computed(() => (this.lookups.hasValue() ? this.lookups.value() : []));
-  protected readonly units = computed(() => this.activeLookups().filter((l) => l.kind === 'CapacityUnit'));
-  protected readonly teamTypeOptions = computed(() => this.activeLookups().filter((l) => l.kind === 'TeamType'));
-  protected kindsOf(capability: Capability) {
-    return this.activeLookups().filter((l) => l.kind === 'ServiceKind' && l.category === capability);
+  protected readonly units = computed(() => this.withRetired('CapacityUnit', this.offerings().map((o) => o.unit)));
+  protected readonly teamTypeOptions = computed(() => this.withRetired('TeamType', [...this.teamTypes()]));
+  /** Kinds per selected capability, as a map so the template does not filter on every check. */
+  protected readonly kinds = computed(() => {
+    const byCapability = new Map<Capability, Lookup[]>();
+    for (const capability of this.selectedCapabilities()) {
+      const active = this.activeLookups().filter((l) => l.kind === 'ServiceKind' && l.category === capability);
+      byCapability.set(capability, this.addRetired(active, 'ServiceKind', this.offerings().filter((o) => o.capability === capability).map((o) => o.kind)));
+    }
+    return byCapability;
+  });
+  /** Rows per selected capability, for the same reason. */
+  protected readonly rows = computed(() => {
+    const byCapability = new Map<Capability, OfferingRow[]>();
+    for (const row of this.offerings()) byCapability.set(row.capability, [...(byCapability.get(row.capability) ?? []), row]);
+    return byCapability;
+  });
+
+  private withRetired(kind: LookupKind, used: string[]): Lookup[] {
+    return this.addRetired(this.activeLookups().filter((l) => l.kind === kind), kind, used);
+  }
+
+  /** Codes the organisation already has but the administrator retired: still shown, so they can be kept or removed. */
+  private addRetired(options: Lookup[], kind: LookupKind, used: string[]): Lookup[] {
+    const known = new Set(options.map((l) => l.code));
+    const retired = [...new Set(used.filter((code) => code && !known.has(code)))].map((code) => ({
+      id: code, kind, code, nameEn: `${code} (${this.t('lookups.retired')})`, nameAr: `${code} (${this.t('lookups.retired')})`, category: null, isActive: false,
+    }));
+    return this.lookups.hasValue() ? [...options, ...retired] : options;
   }
 
   protected readonly step = signal(0);
   // Basics
   protected readonly name = signal('');
   protected readonly nameAr = signal('');
-  protected readonly type = signal<OrganizationType>('Ministry');
+  /** No default: the type decides which roles the organisation can give, so someone has to choose it. */
+  protected readonly type = signal<OrganizationType | null>(null);
   protected readonly parentId = signal<string | null>(null);
   protected readonly brief = signal('');
+  protected readonly briefAr = signal('');
   protected readonly description = signal('');
   // How it works
   protected readonly hours = signal<OperatingHours>('OfficeHours');
@@ -129,7 +179,7 @@ export class RegisterOrganizationPage {
   protected readonly permittedModules = signal<ReadonlySet<string>>(new Set(['incidents', 'map']));
   protected readonly regions = signal<ReadonlySet<Governorate> | null>(null);
   protected readonly sensitivity = signal<DataSensitivity>('Restricted');
-  protected readonly maxUsers = signal('25');
+  protected readonly maxUsers = signal(String(defaultMaxUsers));
   protected readonly partnerDays = signal('');
 
   protected readonly submitting = signal(false);
@@ -140,18 +190,33 @@ export class RegisterOrganizationPage {
   protected readonly permittedRegions = computed(() => this.regions() ?? this.coverage());
 
   /** Quick checks so people can't continue with an incomplete step; the server validates everything again. */
-  protected readonly canContinue = computed(() =>
-    [
-      this.name().trim().length > 0 && this.brief().trim().length > 0 && this.brief().trim().length <= 160,
-      blankOrWhole(this.responseMinutes(), 1440),
-      this.offerings().every((o) => o.description.trim().length > 0 && blankOrWhole(o.capacity, 1_000_000)),
-      this.coverage().size > 0 && this.sites().every((s) => s.name.trim().length > 0 && s.point !== null),
-      blankOrWhole(this.staff(), 100_000) && blankOrWhole(this.mobileUnits(), 10_000),
-      contactIsValid(this.focal()) && [this.adminContact(), this.escalationContact()].every((c) => isBlank(c) || contactIsValid(c)),
-      whole(this.maxUsers(), 5000) !== null && whole(this.maxUsers(), 5000)! > 0 && (this.partnerDays().trim() === '' || (whole(this.partnerDays(), 365) ?? 0) > 0),
-      true,
-    ][this.step()],
-  );
+  protected readonly canContinue = computed(() => {
+    switch (this.stepKey()) {
+      case 'wizard.basics':
+        return this.ready() && this.type() !== null && this.name().trim().length > 0 && this.nameAr().trim().length > 0
+          && this.brief().trim().length > 0 && this.brief().trim().length <= 160;
+      case 'wizard.howItWorks':
+        return blankOrWhole(this.responseMinutes(), 1440);
+      case 'wizard.services':
+        return this.offerings().every((o) => o.description.trim().length > 0 && blankOrWhole(o.capacity, 1_000_000)) && !this.duplicateService();
+      case 'wizard.coverage':
+        return this.coverage().size > 0 && this.sites().every((s) => s.name.trim().length > 0 && s.point !== null);
+      case 'wizard.fieldWork':
+        return blankOrWhole(this.staff(), 100_000) && blankOrWhole(this.mobileUnits(), 10_000);
+      case 'wizard.contact':
+        return contactIsValid(this.focal()) && [this.adminContact(), this.escalationContact()].every((c) => isBlank(c) || contactIsValid(c));
+      case 'wizard.permissions':
+        return (whole(this.maxUsers(), 5000) ?? 0) > 0 && (this.partnerDays().trim() === '' || (whole(this.partnerDays(), 365) ?? 0) > 0);
+      default:
+        return true;
+    }
+  });
+
+  /** Two services of one capability need different kinds: the router and the change review tell them apart by kind. */
+  protected readonly duplicateService = computed(() => {
+    const keys = this.offerings().map((o) => `${o.capability}|${o.kind}`);
+    return new Set(keys).size !== keys.length;
+  });
 
   protected readonly parentName = computed(
     () => this.organizations.value()?.find((o) => o.id === this.parentId())?.name ?? this.t('org.noParent'),
@@ -171,14 +236,12 @@ export class RegisterOrganizationPage {
   });
 
   constructor() {
-    // Editing: fill the form once from the stored organisation.
-    let filled = false;
+    // Editing: fill the form once per organisation, so a reused page never saves one organisation's data to another.
     effect(() => {
-      const id = this.id();
-      const organization = id ? this.organizations.value()?.find((o) => o.id === id) : undefined;
-      if (organization && !filled) {
-        filled = true;
+      const organization = this.stored.hasValue() ? this.stored.value() : null;
+      if (organization && organization.id === this.id() && organization.id !== this.filledFor()) {
         this.fill(organization);
+        this.filledFor.set(organization.id);
       }
     });
   }
@@ -200,10 +263,6 @@ export class RegisterOrganizationPage {
     } else {
       this.offerings.update((rows) => rows.filter((o) => o.capability !== capability));
     }
-  }
-
-  protected rowsOf(capability: Capability): OfferingRow[] {
-    return this.offerings().filter((o) => o.capability === capability);
   }
 
   protected addOffering(capability: Capability): void {
@@ -264,18 +323,18 @@ export class RegisterOrganizationPage {
     this.coverage.set(new Set(governorates));
   }
 
-  protected lookupName(code: string): string {
-    const lookup = this.activeLookups().find((l) => l.code === code);
-    return lookup ? this.language.pick(lookup) : code;
+  protected lookupName(kind: LookupKind, code: string): string {
+    return lookupName(this.activeLookups(), kind, code, (l) => this.language.pick(l));
   }
 
   private command(): RegisterOrganization {
     return {
       name: this.name().trim(),
       nameAr: this.nameAr().trim() || null,
-      type: this.type(),
+      type: this.type()!,
       parentId: this.parentId(),
       briefDescription: this.brief().trim(),
+      briefDescriptionAr: this.briefAr().trim() || null,
       description: this.description().trim() || null,
       hours: this.hours(),
       activation: this.activation().trim() || null,
@@ -309,18 +368,23 @@ export class RegisterOrganizationPage {
         modules: [...this.permittedModules()],
         regions: [...this.permittedRegions()],
         sensitivity: this.sensitivity(),
-        maxUsers: whole(this.maxUsers(), 5000) ?? 25,
+        maxUsers: whole(this.maxUsers(), 5000) ?? defaultMaxUsers,
         partnerAccountDays: whole(this.partnerDays(), 365),
       },
     };
   }
 
   private fill(o: Organization): void {
+    // A waiting request is what the organisation asked for: show it, so a save does not withdraw it by accident.
+    if (o.pendingChange) {
+      o = { ...o, capabilities: o.pendingChange.capabilities, offerings: o.pendingChange.offerings, coverage: o.pendingChange.coverage };
+    }
     this.name.set(o.name);
     this.nameAr.set(o.nameAr ?? '');
     this.type.set(o.type);
     this.parentId.set(o.parentId);
     this.brief.set(o.briefDescription);
+    this.briefAr.set(o.briefDescriptionAr ?? '');
     this.description.set(o.description ?? '');
     this.hours.set(o.hours);
     this.activation.set(o.activation ?? '');
@@ -341,19 +405,25 @@ export class RegisterOrganizationPage {
     this.adminContact.set(fromContact(o.adminContact));
     this.escalationContact.set(fromContact(o.escalationContact));
     this.registrationNumber.set(o.registrationNumber ?? '');
-    this.permittedModules.set(new Set(o.permissions.modules));
-    this.regions.set(new Set(o.permissions.regions));
-    this.sensitivity.set(o.permissions.sensitivity);
-    this.maxUsers.set(o.permissions.maxUsers.toString());
-    this.partnerDays.set(o.permissions.partnerAccountDays?.toString() ?? '');
+    // A waiting permissions request is shown to the platform side, so saving keeps it rather than withdrawing it.
+    const permissions = (!this.own() && o.pendingChange?.permissions) || o.permissions;
+    if (permissions) {
+      this.permittedModules.set(new Set(permissions.modules));
+      this.regions.set(new Set(permissions.regions));
+      this.sensitivity.set(permissions.sensitivity);
+      this.maxUsers.set(permissions.maxUsers.toString());
+      this.partnerDays.set(permissions.partnerAccountDays?.toString() ?? '');
+    }
   }
 
   protected submit(): void {
     const id = this.id();
+    if (!this.ready() || this.submitting()) return;
     this.submitting.set(true);
     this.error.set(null);
-    (id ? this.api.update(id, this.command()) : this.api.register(this.command())).subscribe({
-      next: () => void this.router.navigate(['/organizations']),
+    const save = !id ? this.api.register(this.command()) : this.own() ? this.api.updateOwn(id, this.command()) : this.api.update(id, this.command());
+    save.subscribe({
+      next: () => void this.router.navigate([this.own() ? '/my-organization' : '/organizations']),
       error: (response: HttpErrorResponse) => {
         this.submitting.set(false);
         this.error.set(this.language.error(response));

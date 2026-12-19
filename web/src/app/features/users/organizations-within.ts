@@ -1,7 +1,5 @@
-import { Organization } from '../organizations/organization.models';
-
 /** The organisation and every unit below it, in list order. Mirrors the scope the server enforces for an organisation admin. */
-export function organizationsWithin(all: readonly Organization[], rootId: string | null): Organization[] {
+export function organizationsWithin<T extends { id: string; parentId: string | null }>(all: readonly T[], rootId: string | null): T[] {
   if (!rootId) return [];
   const inside = new Set([rootId]);
   // Parents can be listed after their children, so repeat until nothing new joins (the tree is a few levels deep).

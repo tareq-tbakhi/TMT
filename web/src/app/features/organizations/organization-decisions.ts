@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, WritableResource, inject, signal } from '@angular/core';
 import { Language } from '../../core/i18n/language';
-import { Decision, Organization, applyDecision } from './organization.models';
+import { Decision, OrganizationStatus, applyDecision } from './organization.models';
 import { OrganizationsApi } from './organizations.api';
 
 /** Runs one status decision at a time for a screen: blocks double clicks, shows errors, and updates the list in place. */
@@ -14,7 +14,10 @@ export class OrganizationDecisions {
   readonly busy = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
-  run(list: WritableResource<Organization[] | undefined>, organization: Organization, decision: Decision, reason: string | null = null): void {
+  /** `done` runs after the server accepted the decision, for screens that also show the organisation elsewhere. */
+  run<T extends { id: string; status: OrganizationStatus }>(
+    list: WritableResource<T[] | undefined>, organization: { id: string }, decision: Decision, reason: string | null = null, done?: () => void,
+  ): void {
     if (this.busy()) {
       return;
     }
@@ -23,6 +26,7 @@ export class OrganizationDecisions {
     this.api.decide(organization.id, decision, reason).subscribe({
       next: () => {
         list.update((items) => items?.map((item) => (item.id === organization.id ? applyDecision(item, decision, reason) : item)));
+        done?.();
         this.busy.set(null);
       },
       error: (response: HttpErrorResponse) => {

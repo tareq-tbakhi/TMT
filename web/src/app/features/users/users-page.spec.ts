@@ -6,7 +6,9 @@ import { CurrentUser } from '../../core/auth/current-user';
 import { Organization } from '../organizations/organization.models';
 import { OrganizationsApi } from '../organizations/organizations.api';
 import { ProfileApi } from '../profile/profile.api';
-import { AddMember, Member, UsersApi } from './users.api';
+import { LookupsApi } from '../organizations/lookups.api';
+import { TeamsApi } from './teams.api';
+import { AddMember, Member, MemberDetails, UsersApi } from './users.api';
 import { UsersPage } from './users-page';
 
 describe('UsersPage', () => {
@@ -19,22 +21,34 @@ describe('UsersPage', () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
     HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event('close')); };
     const added: AddMember[] = [];
+    const updated: MemberDetails[] = [];
+    const existing: Member = {
+      id: 'm0', organizationId: 'pmc', email: 'rana@pmc.ps', firstName: 'Rana', lastName: 'Saleh', role: 'hospital-coordinator', isDisabled: false,
+      createdAt: '2026-12-18T00:00:00Z', teamId: null, skills: [], phone: null, accessUntil: null,
+    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: CurrentUser, useValue: { hasAnyRole: (wanted: readonly string[]) => wanted.some((r) => roles.includes(r)), roles: computed(() => roles) } },
-        { provide: OrganizationsApi, useValue: { list: () => of([ministry, hospital, police]) } },
+        {
+          provide: OrganizationsApi,
+          useValue: { list: () => of([ministry, hospital, police]), get: () => of({ ...hospital, coverage: ['nablus'], fieldWork: { inField: true, teamTypes: ['medical-team'] } }) },
+        },
+        { provide: LookupsApi, useValue: { list: () => of([{ id: 'l1', kind: 'Skill', code: 'paramedic', nameEn: 'Paramedic', nameAr: 'مسعف', category: null, isActive: true }]) } },
+        { provide: TeamsApi, useValue: { list: () => of([{ id: 't1', organizationId: 'pmc', name: 'ER team', type: 'medical-team', area: 'nablus', leaderId: null, status: 'Available', members: 0, changedAt: '' }]) } },
         { provide: ProfileApi, useValue: { me: () => of({ subject: 's', roles, organizationId: 'moh', organizationName: 'Ministry of Health' }) } },
         {
           provide: UsersApi,
           useValue: {
-            list: () => of([] as Member[]),
+            list: () => of([existing]),
             assignableRoles: () => of(['hospital-coordinator']),
             add: (command: AddMember) => {
               added.push(command);
-              return of({ member: { ...command, id: 'm1', isDisabled: false, createdAt: '2026-12-18T00:00:00Z' }, temporaryPassword: 'One-Time-Pass-16' });
+              return of({ member: { ...existing, ...command, id: 'm1' }, temporaryPassword: 'One-Time-Pass-16' });
             },
             setDisabled: () => of(undefined),
+            update: (_: string, details: MemberDetails) => (updated.push(details), of({ ...existing, ...details })),
+            resetSignIn: () => of({ temporaryPassword: 'Reset-Pass-16xyz' }),
           },
         },
       ],
@@ -42,7 +56,7 @@ describe('UsersPage', () => {
     const fixture = TestBed.createComponent(UsersPage);
     if (organizationId) fixture.componentRef.setInput('organizationId', organizationId);
     await fixture.whenStable();
-    return { fixture, element: fixture.nativeElement as HTMLElement, added };
+    return { fixture, element: fixture.nativeElement as HTMLElement, added, updated };
   };
 
   const type = (element: HTMLElement, id: string, value: string) => {
@@ -70,13 +84,37 @@ describe('UsersPage', () => {
     element.querySelector<HTMLButtonElement>('form.add button[type=submit]')!.click();
     await fixture.whenStable();
 
-    expect(added).toEqual([{ organizationId: 'pmc', email: 'sami@pmc.ps', firstName: 'Sami', lastName: 'Odeh', role: 'hospital-coordinator' }]);
+    expect(added).toEqual([{ organizationId: 'pmc', email: 'sami@pmc.ps', firstName: 'Sami', lastName: 'Odeh', role: 'hospital-coordinator', phone: null, accessUntil: null }]);
     expect(element.querySelector('.password')?.textContent).toBe('One-Time-Pass-16');
     expect(element.querySelector('.members tbody')?.textContent).toContain('sami@pmc.ps');
 
-    element.querySelector<HTMLButtonElement>('dialog .btn-primary')!.click();
+    element.querySelector<HTMLButtonElement>('dialog[open] .btn-primary')!.click();
     await fixture.whenStable();
     expect(element.querySelector('.password')).toBeNull();
+  });
+
+  it('an admin puts a member in a team with a skill, and a reset shows a new one-time password', async () => {
+    const { fixture, element, updated } = await setup(['org-admin'], 'pmc');
+    const button = (name: string) => Array.from(element.querySelectorAll<HTMLButtonElement>('.members button')).find((b) => b.textContent?.trim() === name)!;
+
+    button('Edit').click();
+    await fixture.whenStable();
+    const team = element.querySelector<HTMLSelectElement>('#edit-team')!;
+    team.value = 't1';
+    team.dispatchEvent(new Event('change'));
+    Array.from(element.querySelectorAll<HTMLButtonElement>('dialog[open] .chip')).find((b) => b.textContent?.includes('Paramedic'))!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('dialog[open] button[type=submit]')!.click();
+    await fixture.whenStable();
+
+    expect(updated).toEqual([{ role: 'hospital-coordinator', teamId: 't1', skills: ['paramedic'], phone: null, accessUntil: null }]);
+    expect(element.querySelector('.members tbody')?.textContent).toContain('ER team');
+
+    button('Reset sign-in').click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('dialog[open] .btn-danger')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.password')?.textContent).toBe('Reset-Pass-16xyz');
   });
 
   it('the EOC supervisor can look but gets no add form', async () => {

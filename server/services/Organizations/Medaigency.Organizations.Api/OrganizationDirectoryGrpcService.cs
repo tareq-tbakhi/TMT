@@ -6,7 +6,7 @@ using Medaigency.Organizations.Domain;
 namespace Medaigency.Organizations.Api;
 
 /// <summary>gRPC contract that other services use to read organisations. The default staff policy applies.</summary>
-internal sealed class OrganizationDirectoryGrpcService(IOrganizationService organizations) : OrganizationDirectory.OrganizationDirectoryBase
+internal sealed class OrganizationDirectoryGrpcService(IOrganizationService organizations, ILookupService lookups) : OrganizationDirectory.OrganizationDirectoryBase
 {
     public override async Task<OrganizationReply> GetOrganization(GetOrganizationRequest request, ServerCallContext context)
     {
@@ -27,10 +27,12 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
             Name = result.Value.Name,
             Status = result.Value.Status.ToString(),
             Type = result.Value.Type.ToString(),
-            MaxUsers = result.Value.Permissions.MaxUsers,
+            MaxUsers = result.Value.Permissions?.MaxUsers ?? 0,
             ParentId = result.Value.ParentId?.ToString() ?? string.Empty,
         };
         reply.Capabilities.AddRange(result.Value.Capabilities.Select(capability => capability.ToString()));
+        reply.Coverage.AddRange(result.Value.Coverage);
+        reply.FieldTeamTypes.AddRange(result.Value.FieldWork.InField ? result.Value.FieldWork.TeamTypes ?? [] : []);
 
         // A suspended parent takes its units' admins out of play, so the whole chain must be approved.
         var chainApproved = result.Value.Status == OrganizationStatus.Approved;
@@ -50,6 +52,18 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
     }
 
     private const int MaxDepth = 16;
+
+    public override async Task<LookupCodes> ListLookupCodes(ListLookupCodesRequest request, ServerCallContext context)
+    {
+        if (!Enum.TryParse<LookupKind>(request.Kind, ignoreCase: false, out var kind) || !Enum.IsDefined(kind))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Unknown lookup kind."));
+        }
+
+        var reply = new LookupCodes();
+        reply.Codes.AddRange((await lookups.ListAsync(includeInactive: false, context.CancellationToken)).Where(l => l.Kind == kind).Select(l => l.Code));
+        return reply;
+    }
 
     public override async Task<ApprovedOrganizations> ListApproved(ListApprovedRequest request, ServerCallContext context)
     {
@@ -72,21 +86,27 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
                 profile.Longitude = longitude;
             }
 
-            // The router reads one offering per capability: several kinds of one capability are joined and their capacities added.
-            foreach (var group in organization.Offerings.GroupBy(o => o.Capability))
-            {
-                var item = new ResponderOffering { Capability = group.Key.ToString(), Description = string.Join("; ", group.Select(o => o.Description)) };
-                if (group.Any(o => o.Capacity is not null))
-                {
-                    item.Capacity = (int)Math.Min(int.MaxValue, group.Sum(o => (long)(o.Capacity ?? 0)));
-                }
-
-                profile.Offerings.Add(item);
-            }
-
+            profile.Offerings.AddRange(PerCapability(organization.Offerings));
             reply.Organizations.Add(profile);
         }
 
         return reply;
     }
+
+    /// <summary>
+    /// The router reads one offering per capability: several kinds of one capability are joined, and their capacities
+    /// added only when they count the same unit (beds and ambulances do not add up).
+    /// </summary>
+    internal static IEnumerable<ResponderOffering> PerCapability(IEnumerable<Offering> offerings) =>
+        offerings.GroupBy(o => o.Capability).Select(group =>
+        {
+            var item = new ResponderOffering { Capability = group.Key.ToString(), Description = string.Join("; ", group.Select(o => o.Description)) };
+            var counted = group.Where(o => o.Capacity is not null).ToList();
+            if (counted.Count > 0 && counted.Select(o => o.Unit).Distinct().Count() == 1)
+            {
+                item.Capacity = (int)Math.Min(int.MaxValue, counted.Sum(o => (long)o.Capacity!.Value));
+            }
+
+            return item;
+        });
 }

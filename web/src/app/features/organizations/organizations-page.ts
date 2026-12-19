@@ -10,8 +10,9 @@ import { ReasonDialog } from '../../shared/reason-dialog';
 import { IncidentsApi } from '../incidents/incidents.api';
 import { OrganizationDecisions } from './organization-decisions';
 import { OrganizationsApi } from './organizations.api';
-import { LookupsApi } from './lookups.api';
+import { LookupKind, LookupsApi, lookupName } from './lookups.api';
 import { buildTree } from './organization-tree';
+import { applyDecision } from './organization.models';
 
 @Component({
   selector: 'app-organizations-page',
@@ -34,7 +35,16 @@ export class OrganizationsPage {
   protected readonly organizations = rxResource({ stream: () => this.api.list() });
   protected readonly tree = computed(() => buildTree(this.organizations.value() ?? []));
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly selected = computed(() => this.organizations.value()?.find((o) => o.id === this.selectedId()) ?? null);
+  /** The full profile of the selected organisation; the list carries only what the tree needs. */
+  private readonly details = rxResource({
+    params: () => this.selectedId(),
+    stream: ({ params }) => (params ? this.api.get(params) : of(null)),
+  });
+  protected readonly selected = computed(() => {
+    const organization = this.details.hasValue() ? this.details.value() : null;
+    return organization?.id === this.selectedId() ? organization : null;
+  });
+  protected readonly detailsError = computed(() => !!this.details.error());
   /** Incidents this organisation was proposed or requested for. */
   protected readonly organizationIncidents = rxResource({
     params: () => this.selectedId(),
@@ -48,10 +58,9 @@ export class OrganizationsPage {
   protected readonly canDecide = computed(() => this.user.hasAnyRole([Roles.eocSupervisor]));
   protected readonly canSeeUsers = computed(() => this.user.hasAnyRole(userViewers));
 
-  /** A lookup code's name in the current language; the code itself if the lookup is unknown here. */
-  protected lookupName(code: string | null): string {
-    const lookup = code ? (this.lookups.hasValue() ? this.lookups.value() : []).find((l) => l.code === code) : undefined;
-    return lookup ? this.language.pick(lookup) : (code ?? '');
+  /** A lookup code's name in the current language. */
+  protected lookupName(kind: LookupKind, code: string | null): string {
+    return lookupName(this.lookups.hasValue() ? this.lookups.value() : [], kind, code, (l) => this.language.pick(l));
   }
 
   private readonly suspendDialog = viewChild.required(ReasonDialog);
@@ -63,7 +72,8 @@ export class OrganizationsPage {
   protected decide(decision: 'approve' | 'suspend' | 'reinstate', reason: string | null = null): void {
     const organization = this.selected();
     if (organization) {
-      this.decisions.run(this.organizations, organization, decision, reason);
+      this.decisions.run(this.organizations, organization, decision, reason, () =>
+        this.details.update((current) => (current ? applyDecision(current, decision, reason) : current)));
     }
   }
 }

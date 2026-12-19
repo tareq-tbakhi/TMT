@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, Injectable, effect, inject, signal } from '@angular/core';
-import { ar, en, TranslationKey } from './translations';
+import { en, TranslationKey } from './translations';
 
 export type LanguageCode = 'en' | 'ar';
 
 /** Groups of translated values, such as `type.Ministry` or `gov.nablus`. */
 export type LabelGroup =
   | 'type' | 'status' | 'capability' | 'gov' | 'severity' | 'incidentStatus' | 'role'
-  | 'lookupKind' | 'hours' | 'module' | 'sensitivity' | 'lang';
+  | 'lookupKind' | 'hours' | 'module' | 'sensitivity' | 'sensitivityHint' | 'lang' | 'teamStatus';
 
 const storageKey = 'medaigency.language';
 
@@ -23,7 +23,10 @@ const errorKeys: Partial<Record<number, TranslationKey>> = {
 export class Language {
   private readonly document = inject(DOCUMENT);
 
-  readonly current = signal<LanguageCode>(localStorage.getItem(storageKey) === 'ar' ? 'ar' : 'en');
+  readonly current = signal<LanguageCode>('en');
+  private readonly arabic = signal<Record<TranslationKey, string> | null>(null);
+  /** Settles once the saved language is ready; the app waits for it so Arabic readers never see English first. */
+  readonly ready = this.use(localStorage.getItem(storageKey) === 'ar' ? 'ar' : 'en');
 
   constructor() {
     effect(() => {
@@ -34,7 +37,7 @@ export class Language {
     });
   }
 
-  readonly t = (key: TranslationKey): string => (this.current() === 'ar' ? ar : en)[key];
+  readonly t = (key: TranslationKey): string => (this.current() === 'ar' ? (this.arabic() ?? en) : en)[key];
 
   /** One translated value: `label('gov', 'nablus')`. */
   readonly label = (group: LabelGroup, value: string): string => this.t(`${group}.${value}` as TranslationKey) ?? value;
@@ -55,7 +58,19 @@ export class Language {
     return this.current() === 'en' && typeof detail === 'string' ? `${message} ${detail}` : message;
   };
 
-  toggle(): void {
-    this.current.update((code) => (code === 'ar' ? 'en' : 'ar'));
+  toggle(): Promise<void> {
+    return this.use(this.current() === 'ar' ? 'en' : 'ar');
+  }
+
+  /** Switches language, loading the Arabic texts the first time they are needed. */
+  async use(code: LanguageCode): Promise<void> {
+    if (code === 'ar' && !this.arabic()) {
+      try {
+        this.arabic.set((await import('./translations.ar')).ar);
+      } catch {
+        return; // Offline or a failed download: stay in the current language rather than show blanks.
+      }
+    }
+    this.current.set(code);
   }
 }

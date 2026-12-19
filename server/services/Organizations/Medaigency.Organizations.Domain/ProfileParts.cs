@@ -32,4 +32,11 @@ public sealed record OrganizationPermissions(
     public static readonly IReadOnlySet<string> KnownModules = new HashSet<string>(["incidents", "map", "tasks", "reports"], StringComparer.Ordinal);
 
     public const int MaxUsersLimit = 5_000;
+
+    public const int DefaultMaxUsers = 25;
 }
+
+/// <summary>A stakeholder's request to change which services it offers or where; the EOC Supervisor approves or rejects it.</summary>
+/// <remarks>Permissions are set only when the platform asked to change them.</remarks>
+public sealed record ProfileChange(
+    Capability[] Capabilities, Offering[] Offerings, string[] Coverage, OrganizationPermissions? Permissions, string RequestedBy, DateTimeOffset RequestedAt);

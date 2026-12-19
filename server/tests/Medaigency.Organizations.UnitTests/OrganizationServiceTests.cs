@@ -121,6 +121,22 @@ public sealed class OrganizationServiceTests
     }
 
     [Fact]
+    public async Task An_edit_keeps_a_retired_code_the_organisation_already_has_but_cannot_add_one()
+    {
+        var lookups = new InMemoryLookups();
+        var (_, commands, _) = Create(lookups);
+        var registered = await commands.RegisterAsync(Command(null) with { Offerings = [new(Capability.FireAndRescue, "Engines", 3, "fire-engine", "vehicles")] }, Registrant, Token);
+        lookups.Retire("fire-engine");
+        lookups.Retire("search-and-rescue");
+
+        var kept = await commands.UpdateAsync(registered.Value!.Id, Command(null) with { Offerings = [new(Capability.FireAndRescue, "Four engines", 4, "fire-engine", "vehicles")] }, Supervisor, Token);
+        var added = await commands.UpdateAsync(registered.Value.Id, Command(null) with { Offerings = [new(Capability.FireAndRescue, "Rescue", 1, "search-and-rescue")] }, Supervisor, Token);
+
+        Assert.True(kept.IsSuccess);
+        Assert.Equal(Error.ValidationCode, added.Error?.Code);
+    }
+
+    [Fact]
     public async Task Update_keeps_type_and_parent_and_saves_permissions()
     {
         var (_, commands, store) = Create();
@@ -138,7 +154,7 @@ public sealed class OrganizationServiceTests
         Assert.Equal(OrganizationType.Agency, result.Value?.Type);
         Assert.Null(result.Value?.ParentId);
         Assert.Equal("Fire, rescue and hazmat for Hebron.", result.Value?.BriefDescription);
-        Assert.Equal(5, result.Value?.Permissions.MaxUsers);
+        Assert.Equal(5, result.Value?.Permissions?.MaxUsers);
         Assert.Equal(Supervisor, organization.ChangedBy);
     }
 
@@ -174,18 +190,38 @@ public sealed class OrganizationServiceTests
         Assert.DoesNotContain(await service.ListAsync(includeInactive: false, Token), l => l.Code == "translator");
     }
 
+    [Fact]
+    public async Task An_org_admin_edits_only_inside_its_own_approved_organisation()
+    {
+        var (queries, commands, store) = Create();
+        var ministry = Approved();
+        var hospital = Registered("Rafidia Hospital", ministry);
+        hospital.Approve(ministry, Supervisor, Now);
+        var other = Approved("Civil Defence");
+        store.Items.AddRange([ministry, hospital, other]);
+        var edit = Command(null) with { ContactName = "Night duty officer" };
+
+        Assert.True((await commands.UpdateOwnAsync(hospital.Id, edit, "org-admin", ministry.Id, Token)).IsSuccess);
+        Assert.Equal(Error.NotFound, (await commands.UpdateOwnAsync(other.Id, edit, "org-admin", ministry.Id, Token)).Error);
+        Assert.Equal(Error.NotFound, (await commands.UpdateOwnAsync(ministry.Id, edit, "org-admin", hospital.Id, Token)).Error);
+        Assert.Equal(2, (await queries.ListWithinAsync(ministry.Id, Token)).Count);
+
+        ministry.Suspend("Under review", Supervisor, Now);
+        Assert.Equal(Error.NotFound, (await commands.UpdateOwnAsync(hospital.Id, edit, "org-admin", ministry.Id, Token)).Error);
+    }
+
     private static RegisterOrganizationCommand Command(Guid? parentId) =>
         new("Civil Defence", OrganizationType.Agency, parentId, [Capability.FireAndRescue], ["hebron"],
-            "Rana Saleh", "+970 59 123 4567", "focal@example.org", null, BriefDescription: "Fire and rescue for Hebron.");
+            "Rana Saleh", "+970 59 123 4567", "focal@example.org", null, BriefDescription: "Fire and rescue for Hebron.", NameAr: "الدفاع المدني");
 
-    private static (IOrganizationService Queries, IOrganizationCommands Commands, InMemoryOrganizations Store) Create()
+    private static (IOrganizationService Queries, IOrganizationCommands Commands, InMemoryOrganizations Store) Create(InMemoryLookups? lookups = null)
     {
         var store = new InMemoryOrganizations();
         var provider = new ServiceCollection()
             .AddOrganizationsApplication()
             .AddSingleton<IOrganizationRepository>(store)
             .AddSingleton<IUnitOfWork>(store)
-            .AddSingleton<ILookupRepository>(new InMemoryLookups())
+            .AddSingleton<ILookupRepository>(lookups ?? new InMemoryLookups())
             .BuildServiceProvider();
         return (provider.GetRequiredService<IOrganizationService>(), provider.GetRequiredService<IOrganizationCommands>(), store);
     }
@@ -213,6 +249,8 @@ public sealed class OrganizationServiceTests
 
         public void Add(Lookup entity) => _items.Add(entity);
 
+        public void Retire(string code) => _items.First(l => l.Code == code).SetActive(false);
+
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken) => Task.FromResult(1);
     }
 
@@ -229,6 +267,14 @@ public sealed class OrganizationServiceTests
 
         public Task<IReadOnlyList<Organization>> ListAsync(OrganizationStatus? status, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Organization>>([.. Items.Where(o => status is null || o.Status == status)]);
+
+        public Task<IReadOnlyList<OrganizationSummaryDto>> ListSummariesAsync(OrganizationStatus? status, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<OrganizationSummaryDto>>([.. Items.Where(o => status is null || o.Status == status).Select(o => new OrganizationSummaryDto(
+                o.Id, o.Name, o.NameAr, o.Type, o.ParentId, o.Status, o.BriefDescription, o.BriefDescriptionAr, o.Capabilities, o.Coverage,
+                o.Latitude, o.Longitude, o.Offerings, o.ContactName, o.ContactPhone, o.ContactEmail, o.PendingChange != null))]);
+
+        public Task<IReadOnlyList<Organization>> ListForReviewAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Organization>>([.. Items.Where(o => o.Status == OrganizationStatus.Pending || o.PendingChange is not null)]);
 
         public void Add(Organization entity) => Items.Add(entity);
 

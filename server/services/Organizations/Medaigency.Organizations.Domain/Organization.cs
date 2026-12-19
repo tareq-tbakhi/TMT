@@ -26,11 +26,13 @@ public sealed class Organization : Entity
 
     public string Name { get; private set; } = string.Empty;
 
-    /// <summary>The legal name in Arabic.</summary>
+    /// <summary>The legal name in Arabic: required, as Arabic comes first for Palestinian users.</summary>
     public string? NameAr { get; private set; }
 
     /// <summary>One line, shown on the map and next to routing proposals.</summary>
     public string BriefDescription { get; private set; } = string.Empty;
+
+    public string? BriefDescriptionAr { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -114,6 +116,12 @@ public sealed class Organization : Entity
 
     public string? StatusReason { get; private set; }
 
+    /// <summary>Services and coverage the organisation asked for, waiting for the EOC Supervisor. The live ones stay until then.</summary>
+    public ProfileChange? PendingChange { get; private set; }
+
+    /// <summary>Why the last request was rejected, shown to the organisation until it asks again.</summary>
+    public string? ChangeRejectionReason { get; private set; }
+
     /// <summary>Who last edited the profile after registration, and when.</summary>
     public string? ChangedBy { get; private set; }
 
@@ -138,23 +146,152 @@ public sealed class Organization : Entity
         if (applied.IsSuccess)
         {
             applied = organization.SetPermissions(permissions ?? new OrganizationPermissions(
-                ["incidents", "map"], organization.Coverage, DataSensitivity.Restricted, MaxUsers: 25));
+                ["incidents", "map"], organization.Coverage, DataSensitivity.Restricted, OrganizationPermissions.DefaultMaxUsers));
         }
 
         return applied.IsSuccess ? Result<Organization>.Success(organization) : Result<Organization>.Failure(applied.Error);
     }
 
-    /// <summary>The platform edits the profile after registration. Type and parent stay: role templates and the tree depend on them.</summary>
-    public Result UpdateProfile(OrganizationProfile profile, string actor, DateTimeOffset now)
+    /// <summary>
+    /// The platform edits the profile. Type and parent stay: role templates and the tree depend on them. Before approval
+    /// everything applies at once (and the editor cannot then approve it). Once live, a different set of services or
+    /// governorates, or different permissions, waits for a second person, like the stakeholder's own requests.
+    /// </summary>
+    public Result UpdateProfile(OrganizationProfile profile, OrganizationPermissions? permissions, string actor, DateTimeOffset now)
     {
-        var applied = Apply(profile);
-        if (applied.IsSuccess)
+        if (Status is OrganizationStatus.Pending or OrganizationStatus.Rejected)
         {
+            var probe = new Organization();
+            var valid = probe.Apply(profile);
+            if (valid.IsSuccess && permissions is not null)
+            {
+                valid = probe.SetPermissions(permissions);
+            }
+
+            if (!valid.IsSuccess)
+            {
+                return valid;
+            }
+
+            Apply(profile);
+            if (permissions is not null)
+            {
+                SetPermissions(permissions);
+            }
+
             ChangedBy = actor;
             ChangedAt = now;
+            return Result.Success();
         }
 
-        return applied;
+        return Edit(profile with { Type = Type }, permissions, actor, now);
+    }
+
+    /// <summary>
+    /// The organisation's own admin edits its profile. Name, registration number and type stay as BZU recorded them.
+    /// Contacts, hours, sites, field work and the details of existing services go live at once; a different set of
+    /// services or governorates waits for the EOC Supervisor. Sending the current set withdraws a waiting request.
+    /// </summary>
+    public Result UpdateOwnProfile(OrganizationProfile profile, string actor, DateTimeOffset now) =>
+        Edit(profile with { Name = Name, NameAr = NameAr, RegistrationNumber = RegistrationNumber, Type = Type }, null, actor, now);
+
+    public OrganizationPermissions CurrentPermissions() => new(PermittedModules, PermittedRegions, Sensitivity, MaxUsers, PartnerAccountDays);
+
+    private Result Edit(OrganizationProfile proposed, OrganizationPermissions? permissions, string actor, DateTimeOffset now)
+    {
+        var probe = new Organization();
+        var valid = probe.Apply(proposed);
+        if (valid.IsSuccess && permissions is not null)
+        {
+            valid = probe.SetPermissions(permissions);
+        }
+
+        if (!valid.IsSuccess)
+        {
+            return valid;
+        }
+
+        static HashSet<(Capability, string?)> Keys(IEnumerable<Offering> offerings) => [.. offerings.Select(o => (o.Capability, o.Kind))];
+        var sameScope = probe.Capabilities.ToHashSet().SetEquals(Capabilities)
+            && probe.Coverage.ToHashSet().SetEquals(Coverage)
+            && Keys(probe.Offerings).SetEquals(Keys(Offerings));
+        var samePermissions = permissions is null
+            || (probe.PermittedModules.ToHashSet().SetEquals(PermittedModules) && probe.PermittedRegions.ToHashSet().SetEquals(PermittedRegions)
+                && probe.Sensitivity == Sensitivity && probe.MaxUsers == MaxUsers && probe.PartnerAccountDays == PartnerAccountDays);
+        var live = sameScope
+            ? proposed
+            : proposed with
+            {
+                Capabilities = Capabilities,
+                Coverage = Coverage,
+                Offerings = [.. Offerings.Select(o => probe.Offerings.FirstOrDefault(p => p.Capability == o.Capability && p.Kind == o.Kind) ?? o)],
+            };
+
+        var applied = Apply(live);
+        if (!applied.IsSuccess)
+        {
+            return applied;
+        }
+
+        // An organisation admin's edit keeps a waiting permissions request from the platform, and its author: org admins
+        // never approve, so the author is the one person who must still be refused.
+        var kept = permissions is null ? PendingChange : null;
+        var askedPermissions = kept is not null ? kept.Permissions : samePermissions ? null : probe.CurrentPermissions();
+        PendingChange = sameScope && askedPermissions is null
+            ? null
+            : new ProfileChange(probe.Capabilities, probe.Offerings, probe.Coverage, askedPermissions,
+                kept?.Permissions is not null ? kept.RequestedBy : actor, now);
+        ChangedBy = actor;
+        ChangedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>EOC Supervisor accepts the waiting request: its services and governorates become live.</summary>
+    public Result ApproveChange(string actor, DateTimeOffset now)
+    {
+        if (PendingChange is not { } change)
+        {
+            return Result.Failure(Error.Conflict("There is no change waiting for review."));
+        }
+
+        if (change.RequestedBy == actor)
+        {
+            return Result.Failure(Error.Conflict("The person who asked for a change cannot approve it."));
+        }
+
+        if (change.Permissions is { } permissions && !SetPermissions(permissions).IsSuccess)
+        {
+            return Result.Failure(Error.Conflict("The requested permissions are no longer valid; ask for the change again."));
+        }
+
+        Capabilities = change.Capabilities;
+        Offerings = change.Offerings;
+        Coverage = change.Coverage;
+        PendingChange = null;
+        ChangeRejectionReason = null;
+        ChangedBy = actor;
+        ChangedAt = now;
+        return Result.Success();
+    }
+
+    public Result RejectChange(string? reason, string actor, DateTimeOffset now)
+    {
+        if (PendingChange is null)
+        {
+            return Result.Failure(Error.Conflict("There is no change waiting for review."));
+        }
+
+        var cleanReason = Text.Clean(reason, MaxReasonLength);
+        if (cleanReason is null)
+        {
+            return Result.Failure(Error.Validation($"A reason of up to {MaxReasonLength} characters is required."));
+        }
+
+        PendingChange = null;
+        ChangeRejectionReason = cleanReason;
+        ChangedBy = actor;
+        ChangedAt = now;
+        return Result.Success();
     }
 
     /// <summary>BZU sets what the organisation may use and see. Regions are governorate codes.</summary>
@@ -201,17 +338,18 @@ public sealed class Organization : Entity
         }
 
         var brief = Text.Clean(profile.BriefDescription, MaxBriefLength);
-        if (brief is null)
+        var nameAr = Text.Clean(profile.NameAr, MaxNameLength);
+        if (brief is null || nameAr is null)
         {
-            return Invalid($"A brief description of up to {MaxBriefLength} characters is required: it is shown on the map and in routing.");
+            return Invalid($"The Arabic name and a brief description of up to {MaxBriefLength} characters are required: they are shown on the map and in routing.");
         }
 
-        if (!Text.TryOptional(profile.NameAr, MaxNameLength, out var nameAr)
+        if (!Text.TryOptional(profile.BriefDescriptionAr, MaxBriefLength, out var briefAr)
             || !Text.TryOptional(profile.Description, MaxDescriptionLength, out var description)
             || !Text.TryOptional(profile.Activation, MaxShortTextLength, out var activation)
             || !Text.TryOptional(profile.RegistrationNumber, MaxRegistrationNumberLength, out var registrationNumber))
         {
-            return Invalid($"The Arabic name, description (up to {MaxDescriptionLength}), activation (up to {MaxShortTextLength}) and registration number must be plain text within their limits.");
+            return Invalid($"The Arabic brief, description (up to {MaxDescriptionLength}), activation (up to {MaxShortTextLength}) and registration number must be plain text within their limits.");
         }
 
         var phone = profile.ContactPhone?.Trim();
@@ -287,6 +425,7 @@ public sealed class Organization : Entity
         Name = name;
         NameAr = nameAr;
         BriefDescription = brief;
+        BriefDescriptionAr = briefAr;
         Description = description;
         Capabilities = [.. capabilities.Distinct()];
         Coverage = [.. coverage.Distinct()];
@@ -336,9 +475,9 @@ public sealed class Organization : Entity
     /// <summary>EOC Supervisor approves a pending organisation. Not the person who registered it, and only under an approved parent.</summary>
     public Result Approve(Organization? parent, string actor, DateTimeOffset now)
     {
-        if (actor == RegisteredBy)
+        if (actor == RegisteredBy || actor == ChangedBy)
         {
-            return Result.Failure(Error.Conflict("The person who registered an organisation cannot approve it."));
+            return Result.Failure(Error.Conflict("The person who registered or last edited an organisation cannot approve it."));
         }
 
         return ParentIsApproved(parent) ? Decide(OrganizationStatus.Pending, OrganizationStatus.Approved, actor, now, null) : ParentConflict;

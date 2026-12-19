@@ -39,7 +39,12 @@ public sealed class Lookup : Entity
 
     public static Result<Lookup> Create(LookupKind kind, string? code, string? nameEn, string? nameAr, Capability? category)
     {
-        if (!Enum.IsDefined(kind) || (kind == LookupKind.ServiceKind) != category is not null || category is { } c && !Enum.IsDefined(c))
+        if (!Enum.IsDefined(kind))
+        {
+            return Result<Lookup>.Failure(Error.Validation("Unknown kind of lookup."));
+        }
+
+        if ((kind == LookupKind.ServiceKind) != (category is not null) || (category is { } c && !Enum.IsDefined(c)))
         {
             return Result<Lookup>.Failure(Error.Validation("A service kind needs a capability; other lookups have none."));
         }

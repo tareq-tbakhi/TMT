@@ -23,6 +23,7 @@ internal sealed class OrganizationsDbContext(DbContextOptions<OrganizationsDbCon
             organization.Property(o => o.Name).HasMaxLength(Organization.MaxNameLength);
             organization.Property(o => o.NameAr).HasMaxLength(Organization.MaxNameLength);
             organization.Property(o => o.BriefDescription).HasMaxLength(Organization.MaxBriefLength);
+            organization.Property(o => o.BriefDescriptionAr).HasMaxLength(Organization.MaxBriefLength);
             organization.Property(o => o.Description).HasMaxLength(Organization.MaxDescriptionLength);
             organization.Property(o => o.Type).HasConversion<string>().HasMaxLength(32);
             organization.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
@@ -42,6 +43,8 @@ internal sealed class OrganizationsDbContext(DbContextOptions<OrganizationsDbCon
             Jsonb(organization.Property(o => o.Sites), []);
             Jsonb(organization.Property(o => o.AdminContact), null);
             Jsonb(organization.Property(o => o.EscalationContact), null);
+            Jsonb(organization.Property(o => o.PendingChange), null);
+            organization.Property(o => o.ChangeRejectionReason).HasMaxLength(Organization.MaxReasonLength);
             organization.HasIndex(o => o.Status);
         });
 
