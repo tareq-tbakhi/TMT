@@ -89,4 +89,5 @@ docker compose down -v     # stop and delete all data (fresh demo next time)
 - `docker compose logs -f organizations routing incidents` shows the back end.
 - Port already in use: the demo uses 4200, 5000 and 8080 on this machine.
 - Grey map with no streets: the laptop has no internet, or the tile server refused the request. Use the screenshots.
+- Plain Keycloak sign-in page instead of the MEDAIGENCY one: Keycloak imports the realm only once, so a stack started before the theme was added keeps the old realm. Run `docker compose down -v` and start again, or in the admin console set Realm settings → Themes → Login theme to `medaigency` and turn on Arabic under Localization.
 - If you sign in and see "You don't have access": the user has no staff role (for example `dev-citizen`).

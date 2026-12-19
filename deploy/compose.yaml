@@ -70,6 +70,7 @@ services:
     ports: ["127.0.0.1:8080:8080"]
     volumes:
       - ../infra/keycloak/realm/medaigency-realm.json:/opt/keycloak/data/import/medaigency-realm.json:ro
+      - ../infra/keycloak/themes/medaigency:/opt/keycloak/themes/medaigency:ro
       # Development test users. Never mount this file outside local development.
       - ../infra/keycloak/dev/medaigency-users-0.json:/opt/keycloak/data/import/medaigency-users-0.json:ro
     depends_on:

@@ -1,0 +1,102 @@
+/* MEDAIGENCY brand on top of keycloak.v2 (PatternFly 5): navy page, white card, self-hosted IBM Plex Sans Arabic. */
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-sans-arabic-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-sans-arabic-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
+:root {
+    /* Same values as the portal tokens in web/src/styles.scss. */
+    --mdg-shell: #0b1a2e;
+    --mdg-shell-deep: #07111f;
+    --mdg-shell-border: #22385a;
+    --mdg-shell-text: #e6edf5;
+    --mdg-primary: #1c4f8f;
+    --mdg-primary-hover: #163f73;
+    --pf-v5-global--FontFamily--text: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
+    --pf-v5-global--primary-color--100: var(--mdg-primary);
+    --pf-v5-global--primary-color--200: var(--mdg-primary-hover);
+    --pf-v5-global--link--Color: var(--mdg-primary);
+    --pf-v5-global--link--Color--hover: var(--mdg-primary-hover);
+    --keycloak-card-top-color: var(--mdg-primary);
+}
+
+/* The gradient covers the first screen; the page colour carries on below it on tall pages. */
+.login-pf {
+    background: var(--mdg-shell-deep);
+}
+
+.login-pf body {
+    background: linear-gradient(180deg, var(--mdg-shell) 0%, var(--mdg-shell-deep) 100%) no-repeat;
+}
+
+.pf-v5-c-login__main {
+    border-radius: 12px;
+    border-block-start: 4px solid var(--keycloak-card-top-color);
+}
+
+.pf-v5-c-login__main-header {
+    border-block-start: 0;
+}
+
+/* Header: MEDAIGENCY and Birzeit University side by side, equal weight. */
+#kc-header-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px 20px;
+    font-size: 17px;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--mdg-shell-text) !important;
+}
+
+.mdg-product,
+.mdg-org {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.mdg-product {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+.mdg-org {
+    padding-inline-start: 20px;
+    border-inline-start: 1px solid var(--mdg-shell-border);
+}
+
+/* Letter spacing breaks the joins between Arabic letters. */
+:lang(ar) .mdg-product {
+    letter-spacing: 0;
+}
+
+.mdg-product::before,
+.mdg-org::before {
+    content: "";
+    flex: none;
+    inline-size: 40px;
+    block-size: 40px;
+    background: center / contain no-repeat;
+}
+
+.mdg-product::before {
+    background-image: url("../img/medaigency-mark.svg");
+}
+
+.mdg-org::before {
+    background-image: url("../img/bzu-logo-placeholder.svg");
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

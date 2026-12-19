@@ -1,6 +1,10 @@
 {
   "realm": "medaigency",
   "displayName": "MEDAIGENCY",
+  "loginTheme": "medaigency",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "ar"],
+  "defaultLocale": "en",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
