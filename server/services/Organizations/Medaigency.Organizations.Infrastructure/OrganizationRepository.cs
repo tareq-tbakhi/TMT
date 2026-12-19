@@ -12,6 +12,9 @@ internal sealed class OrganizationRepository(OrganizationsDbContext db) : IOrgan
     public Task<Organization?> GetReadOnlyAsync(Guid id, CancellationToken cancellationToken) =>
         db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
+    public Task<OrganizationLink?> GetLinkAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Organizations.AsNoTracking().Where(o => o.Id == id).Select(o => new OrganizationLink(o.ParentId, o.Status)).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Organization>> ListAsync(OrganizationStatus? status, CancellationToken cancellationToken) =>
         await db.Organizations.AsNoTracking()
             .Where(o => status == null || o.Status == status)

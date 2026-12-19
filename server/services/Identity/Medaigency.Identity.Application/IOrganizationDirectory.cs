@@ -1,12 +1,18 @@
 namespace Medaigency.Identity.Application;
 
-/// <summary>An organisation as Identity needs it: type and capabilities for role templates, status, and its place in the tree.</summary>
+/// <summary>
+/// An organisation as Identity needs it: type and capabilities for role templates, status, its place in the tree, and
+/// what bounds its teams and end-dated accounts. PartnerAccountDays is 0 when BZU set no limit of its own.
+/// </summary>
 public sealed record OrganizationInfo(
     Guid Id, string Name, string Type, string Status, IReadOnlyList<Guid> AncestorIds, IReadOnlyList<string> Capabilities, bool ChainApproved,
-    int MaxUsers, IReadOnlyList<string>? Coverage = null, IReadOnlyList<string>? FieldTeamTypes = null)
+    int MaxUsers, IReadOnlyList<string> Coverage, IReadOnlyList<string> FieldTeamTypes, int PartnerAccountDays)
 {
     /// <summary>The governorates and team types that bound the organisation's field teams.</summary>
-    public Domain.OrganizationScope Scope => new(Coverage ?? [], FieldTeamTypes ?? []);
+    public Domain.OrganizationScope Scope => new(Coverage, FieldTeamTypes);
+
+    /// <summary>How far ahead an end date may be set: BZU's limit for the organisation, else a year.</summary>
+    public int AccessDays => PartnerAccountDays is > 0 and < Domain.UserProfile.MaxAccessDays ? PartnerAccountDays : Domain.UserProfile.MaxAccessDays;
 
     /// <summary>Approved, and so is every organisation above it: a suspended parent freezes its units.</summary>
     public bool IsApproved => ChainApproved && Status == "Approved";

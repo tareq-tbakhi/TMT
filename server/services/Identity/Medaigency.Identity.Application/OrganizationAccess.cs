@@ -34,10 +34,22 @@ internal sealed class OrganizationAccess(ICurrentUser user, IUserProfileReposito
                 : Result<OrganizationInfo>.Failure(Error.NotFound);
     }
 
+    /// <summary>The roles the caller may give in the organisation: its template, plus org-admin for the system admin.</summary>
+    public IReadOnlyList<string> AssignableRoles(OrganizationInfo organization) =>
+        RoleTemplates.Assignable(organization.Type, organization.Capabilities, IsPlatformAdmin);
+
     /// <summary>
-    /// Deny by default: an organisation admin changes only accounts whose role they could give themselves, never another
-    /// admin or a platform user.
+    /// Deny by default: an organisation admin changes only accounts whose roles they could all give themselves, never
+    /// another admin or a platform user. <paramref name="roles"/> are the account's roles as stored and as Keycloak holds them.
     /// </summary>
-    public bool MayChange(OrganizationInfo organization, string role) =>
-        IsPlatformAdmin || RoleTemplates.Assignable(organization.Type, organization.Capabilities, byPlatformAdmin: false).Contains(role);
+    public bool MayChange(OrganizationInfo organization, IEnumerable<string> roles)
+    {
+        if (IsPlatformAdmin)
+        {
+            return true;
+        }
+
+        var allowed = RoleTemplates.Assignable(organization.Type, organization.Capabilities, byPlatformAdmin: false);
+        return roles.All(allowed.Contains);
+    }
 }

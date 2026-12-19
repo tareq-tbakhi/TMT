@@ -28,6 +28,7 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
             Status = result.Value.Status.ToString(),
             Type = result.Value.Type.ToString(),
             MaxUsers = result.Value.Permissions?.MaxUsers ?? 0,
+            PartnerAccountDays = result.Value.Permissions?.PartnerAccountDays ?? 0,
             ParentId = result.Value.ParentId?.ToString() ?? string.Empty,
         };
         reply.Capabilities.AddRange(result.Value.Capabilities.Select(capability => capability.ToString()));
@@ -35,27 +36,16 @@ internal sealed class OrganizationDirectoryGrpcService(IOrganizationService orga
         reply.FieldTeamTypes.AddRange(result.Value.FieldWork.InField ? result.Value.FieldWork.TeamTypes ?? [] : []);
 
         // A suspended parent takes its units' admins out of play, so the whole chain must be approved.
-        var chainApproved = result.Value.Status == OrganizationStatus.Approved;
-
-        // The tree is a few levels deep; the guard stops a corrupt cycle, which then counts as not approved.
-        var parent = result.Value.ParentId;
-        for (; parent is { } parentId && reply.AncestorIds.Count < MaxDepth;)
-        {
-            reply.AncestorIds.Add(parentId.ToString());
-            var parentResult = await organizations.GetAsync(parentId, context.CancellationToken);
-            chainApproved &= parentResult.IsSuccess && parentResult.Value.Status == OrganizationStatus.Approved;
-            parent = parentResult.IsSuccess ? parentResult.Value.ParentId : null;
-        }
-
-        reply.ChainApproved = chainApproved && parent is null;
+        var chain = await organizations.AncestorsAsync(result.Value.ParentId, context.CancellationToken);
+        reply.AncestorIds.AddRange(chain.Ids.Select(id => id.ToString()));
+        reply.ChainApproved = result.Value.Status == OrganizationStatus.Approved && chain.Approved;
         return reply;
     }
 
-    private const int MaxDepth = 16;
-
     public override async Task<LookupCodes> ListLookupCodes(ListLookupCodesRequest request, ServerCallContext context)
     {
-        if (!Enum.TryParse<LookupKind>(request.Kind, ignoreCase: false, out var kind) || !Enum.IsDefined(kind))
+        // Exact names only: TryParse would also take "3" or "Skill, TeamType".
+        if (!Enum.GetNames<LookupKind>().Contains(request.Kind) || !Enum.TryParse<LookupKind>(request.Kind, out var kind))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Unknown lookup kind."));
         }

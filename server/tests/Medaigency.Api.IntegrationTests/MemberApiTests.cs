@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Medaigency.Identity.Api;
 using Medaigency.Identity.Application;
+using Medaigency.Identity.Domain;
 using Medaigency.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -96,8 +97,8 @@ public sealed class MemberApiTests : IDisposable
                 new MemberDto(Guid.NewGuid(), command.OrganizationId, command.Email, command.FirstName, command.LastName, command.Role, false, DateTimeOffset.UnixEpoch, null, [], null, null),
                 "one-time")));
 
-        public Task<Result<MemberDto>> UpdateAsync(Guid memberId, UpdateMemberCommand command, CancellationToken cancellationToken) =>
-            Task.FromResult(Result<MemberDto>.Success(new MemberDto(memberId, Guid.Empty, "a@b.ps", "A", "B", command.Role, false, DateTimeOffset.UnixEpoch, null, [], null, null)));
+        public Task<Result<MemberDto>> UpdateAsync(Guid memberId, MemberDetails details, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<MemberDto>.Success(new MemberDto(memberId, Guid.Empty, "a@b.ps", "A", "B", details.Role, false, DateTimeOffset.UnixEpoch, null, [], null, null)));
 
         public Task<Result> SetDisabledAsync(Guid memberId, bool disabled, CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success());
@@ -108,8 +109,8 @@ public sealed class MemberApiTests : IDisposable
 
     private sealed class AllowAllTeams : ITeamService
     {
-        public Task<Result<IReadOnlyList<TeamDto>>> ListAsync(Guid organizationId, CancellationToken cancellationToken) =>
-            Task.FromResult(Result<IReadOnlyList<TeamDto>>.Success([]));
+        public Task<Result<TeamListDto>> ListAsync(Guid organizationId, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<TeamListDto>.Success(new([], [], [], 366)));
 
         public Task<Result<TeamDto>> CreateAsync(TeamCommand command, CancellationToken cancellationToken) =>
             Task.FromResult(Result<TeamDto>.Failure(Error.NotFound));

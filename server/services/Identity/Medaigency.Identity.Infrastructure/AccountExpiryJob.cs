@@ -1,4 +1,5 @@
 using Medaigency.Identity.Application;
+using Medaigency.Identity.Domain;
 using Medaigency.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -8,11 +9,14 @@ namespace Medaigency.Identity.Infrastructure;
 
 /// <summary>
 /// Disables accounts the day after their end date (volunteers, partners), in Keycloak first and then here, every
-/// 15 minutes. One account failing does not stop the others; the next run tries again.
+/// 15 minutes, and takes them off the teams they lead. A run pages through every expired account, so an account that
+/// keeps failing (a Keycloak outage for one user, say) never holds up the rest; the next run tries it again. With
+/// several Identity instances each may run it: every step is idempotent, so the worst case is repeated calls.
 /// </summary>
 internal sealed partial class AccountExpiryJob(IServiceScopeFactory scopes, TimeProvider clock, ILogger<AccountExpiryJob> logger) : BackgroundService
 {
-    private const int BatchSize = 100;
+    internal const int BatchSize = 100;
+    private const int MaxBatchesPerRun = 50;
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -34,26 +38,52 @@ internal sealed partial class AccountExpiryJob(IServiceScopeFactory scopes, Time
 
     internal async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var members = scope.ServiceProvider.GetRequiredService<IUserProfileRepository>();
-        var identityProvider = scope.ServiceProvider.GetRequiredService<IIdentityProvider>();
-        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-
         var now = clock.GetUtcNow();
-        var disabled = 0;
-        foreach (var member in await members.ListExpiredAsync(DateOnly.FromDateTime(now.UtcDateTime), BatchSize, cancellationToken))
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var (disabled, after) = (0, Guid.Empty);
+        for (var batch = 0; batch < MaxBatchesPerRun; batch++)
         {
-            try
+            // A scope per batch: a failed save leaves nothing behind for the next batch to trip over.
+            await using var scope = scopes.CreateAsyncScope();
+            var members = scope.ServiceProvider.GetRequiredService<IUserProfileRepository>();
+            var teams = scope.ServiceProvider.GetRequiredService<IFieldTeamRepository>();
+            var identityProvider = scope.ServiceProvider.GetRequiredService<IIdentityProvider>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+            var expired = await members.ListExpiredAsync(today, after, BatchSize, cancellationToken);
+            var done = 0;
+            foreach (var member in expired)
             {
-                await identityProvider.SetEnabledAsync(member.Subject, enabled: false, cancellationToken);
-                member.Expire(now);
+                try
+                {
+                    await identityProvider.SetEnabledAsync(member.Subject, enabled: false, cancellationToken);
+                    member.Expire(now);
+                    foreach (var team in await teams.ListLedByAsync(member.Id, cancellationToken))
+                    {
+                        team.ClearLeader(UserProfile.ExpiryActor, now);
+                    }
+
+                    done++;
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    LogMemberFailed(logger, member.Id, exception);
+                }
+            }
+
+            if (done > 0)
+            {
+                // Keycloak already refuses these accounts; if this save fails, the next run disables them here.
                 await unitOfWork.SaveChangesAsync(cancellationToken);
-                disabled++;
+                disabled += done;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+
+            if (expired.Count < BatchSize)
             {
-                LogMemberFailed(logger, member.Id, exception);
+                break;
             }
+
+            after = expired[^1].Id;
         }
 
         if (disabled > 0)

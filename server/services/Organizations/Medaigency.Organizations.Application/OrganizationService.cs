@@ -36,19 +36,29 @@ internal sealed class OrganizationService(IOrganizationRepository organizations)
     public async Task<IReadOnlyList<OrganizationDto>> ListForReviewAsync(CancellationToken cancellationToken) =>
         [.. (await organizations.ListForReviewAsync(cancellationToken)).Select(organization => organization.ToDto())];
 
-    public async Task<bool> IsWithinAsync(Guid id, Guid root, CancellationToken cancellationToken)
+    public async Task<bool> IsWithinAsync(Guid id, Guid root, CancellationToken cancellationToken) =>
+        id == root || (await organizations.GetLinkAsync(id, cancellationToken) is { } link && (await AncestorsAsync(link.ParentId, cancellationToken)).Ids.Contains(root));
+
+    public async Task<OrganizationChain> AncestorsAsync(Guid? parentId, CancellationToken cancellationToken)
     {
-        Guid? current = id;
-        for (var depth = 0; current is { } currentId && depth < 16; depth++)
+        // The tree is a few levels deep; the guard stops a corrupt cycle, which then counts as not approved.
+        var ids = new List<Guid>();
+        var approved = true;
+        for (var current = parentId; current is { } currentId; )
         {
-            if (currentId == root)
+            if (ids.Count == MaxDepth)
             {
-                return true;
+                return new OrganizationChain(ids, false);
             }
 
-            current = (await organizations.GetReadOnlyAsync(currentId, cancellationToken))?.ParentId;
+            ids.Add(currentId);
+            var link = await organizations.GetLinkAsync(currentId, cancellationToken);
+            approved &= link?.Status == OrganizationStatus.Approved;
+            current = link?.ParentId;
         }
 
-        return false;
+        return new OrganizationChain(ids, approved);
     }
+
+    private const int MaxDepth = 16;
 }

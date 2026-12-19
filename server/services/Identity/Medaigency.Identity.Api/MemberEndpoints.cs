@@ -1,4 +1,5 @@
 using Medaigency.Identity.Application;
+using Medaigency.Identity.Domain;
 using Medaigency.ServiceDefaults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,8 +32,8 @@ internal static class MemberEndpoints
             return result.IsSuccess ? Results.Created((string?)null, result.Value) : result.Error.ToProblem();
         });
 
-        managers.MapPut("/{id:guid}", async (Guid id, UpdateMemberCommand command, IMemberService members, CancellationToken cancellationToken) =>
-            (await members.UpdateAsync(id, command, cancellationToken)).ToHttpResult());
+        managers.MapPut("/{id:guid}", async (Guid id, MemberDetails details, IMemberService members, CancellationToken cancellationToken) =>
+            (await members.UpdateAsync(id, details, cancellationToken)).ToHttpResult());
 
         // A lost phone or forgotten password: a new one-time password, shown once like the first.
         managers.MapPost("/{id:guid}/reset-sign-in", async (Guid id, IMemberService members, CancellationToken cancellationToken) =>

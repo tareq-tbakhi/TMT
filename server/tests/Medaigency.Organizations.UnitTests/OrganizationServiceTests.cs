@@ -263,6 +263,9 @@ public sealed class OrganizationServiceTests
         public Task<Organization?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.FirstOrDefault(o => o.Id == id));
 
+        public Task<OrganizationLink?> GetLinkAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(Items.FirstOrDefault(o => o.Id == id) is { } o ? new OrganizationLink(o.ParentId, o.Status) : null);
+
         public Task<Organization?> GetReadOnlyAsync(Guid id, CancellationToken cancellationToken) => GetForUpdateAsync(id, cancellationToken);
 
         public Task<IReadOnlyList<Organization>> ListAsync(OrganizationStatus? status, CancellationToken cancellationToken) =>

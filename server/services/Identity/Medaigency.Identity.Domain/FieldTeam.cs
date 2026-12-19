@@ -49,6 +49,18 @@ public sealed class FieldTeam : Entity
 
     public Result Update(TeamDetails details, OrganizationScope scope, string actor, DateTimeOffset now) => Apply(details, scope, actor, now);
 
+    /// <summary>The leader was disabled or their account ended: the team has no leader until one is chosen.</summary>
+    public void ClearLeader(string actor, DateTimeOffset now)
+    {
+        LeaderId = null;
+        ChangedBy = actor;
+        ChangedAt = now;
+    }
+
+    /// <summary>
+    /// Type and area are checked against the organisation's scope only when they change, so a team whose type or
+    /// governorate BZU later removed can still be marked deployed or off duty.
+    /// </summary>
     private Result Apply(TeamDetails details, OrganizationScope scope, string actor, DateTimeOffset now)
     {
         var name = details.Name?.Trim();
@@ -57,12 +69,12 @@ public sealed class FieldTeam : Entity
             return Result.Failure(Error.Validation($"A team name of up to {MaxNameLength} characters is required."));
         }
 
-        if (details.Type is null || !scope.TeamTypes.Contains(details.Type))
+        if (details.Type is null || (details.Type != Type && !scope.TeamTypes.Contains(details.Type)))
         {
             return Result.Failure(Error.Validation("The team type must be one the organisation declared for its field work."));
         }
 
-        if (details.Area is null || !scope.Coverage.Contains(details.Area))
+        if (details.Area is null || (details.Area != Area && !scope.Coverage.Contains(details.Area)))
         {
             return Result.Failure(Error.Validation("The team must be based in a governorate the organisation covers."));
         }

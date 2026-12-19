@@ -57,15 +57,68 @@ public sealed class KeycloakIdentityProviderTests
         Assert.Contains("POST /admin/realms/medaigency/users/u-1/logout", keycloak.Bodies.Keys);
     }
 
+    [Fact]
+    public async Task A_reset_ends_the_sessions_first_and_removes_every_second_factor()
+    {
+        var keycloak = new FakeKeycloak
+        {
+            Credentials = """[{"id":"p1","type":"password"},{"id":"o1","type":"otp"},{"id":"w1","type":"webauthn"},{"id":"r1","type":"recovery-authn-codes"}]""",
+        };
+
+        await Provider(keycloak).ResetSignInAsync("u-1", "Temp-Password-16", Ct);
+
+        Assert.Equal("POST /admin/realms/medaigency/users/u-1/logout", keycloak.Order[0]);
+        Assert.Equal(
+            ["DELETE /admin/realms/medaigency/users/u-1/credentials/o1", "DELETE /admin/realms/medaigency/users/u-1/credentials/w1", "DELETE /admin/realms/medaigency/users/u-1/credentials/r1"],
+            keycloak.Order.Where(call => call.StartsWith("DELETE", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Roles_held_in_keycloak_leave_out_the_default_set_and_flag_client_roles()
+    {
+        var keycloak = new FakeKeycloak
+        {
+            Mappings = """{"realmMappings":[{"id":"d","name":"default-roles-medaigency"},{"id":"s","name":"system-admin"}],"clientMappings":{"realm-management":{}}}""",
+        };
+
+        var roles = await Provider(keycloak).GetRolesAsync("u-1", Ct);
+
+        Assert.Equal(["system-admin"], roles!.Realm);
+        Assert.True(roles.HasClientRoles);
+    }
+
+    [Fact]
+    public async Task Disabling_an_account_keycloak_no_longer_has_succeeds_and_the_token_is_reused()
+    {
+        var keycloak = new FakeKeycloak { UserStatus = HttpStatusCode.NotFound };
+        var provider = Provider(keycloak);
+
+        await provider.SetEnabledAsync("gone", enabled: false, Ct);
+        await provider.SetEnabledAsync("gone", enabled: false, Ct);
+
+        Assert.Equal(1, keycloak.TokenRequests);
+        Assert.DoesNotContain("POST /admin/realms/medaigency/users/gone/logout", keycloak.Order);
+    }
+
     private static KeycloakIdentityProvider Provider(FakeKeycloak keycloak) =>
         new(new HttpClient(keycloak) { BaseAddress = new Uri("http://keycloak:8080/") },
-            Options.Create(new KeycloakAdminOptions { ClientSecret = "secret" }));
+            Options.Create(new KeycloakAdminOptions { ClientSecret = "secret" }), new KeycloakTokenCache(TimeProvider.System));
 
     private sealed class FakeKeycloak : HttpMessageHandler
     {
         public HttpStatusCode CreateStatus { get; init; } = HttpStatusCode.Created;
 
         public HttpStatusCode RoleStatus { get; init; } = HttpStatusCode.OK;
+
+        public HttpStatusCode UserStatus { get; init; } = HttpStatusCode.NoContent;
+
+        public string Credentials { get; init; } = "[]";
+
+        public string Mappings { get; init; } = """{"realmMappings":[]}""";
+
+        public int TokenRequests { get; private set; }
+
+        public List<string> Order { get; } = [];
 
         public Dictionary<string, string> Bodies { get; } = [];
 
@@ -77,20 +130,27 @@ public sealed class KeycloakIdentityProviderTests
             if (path.EndsWith("/protocol/openid-connect/token", StringComparison.Ordinal))
             {
                 Assert.Null(request.Headers.Authorization);
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"access_token":"admin-token"}""", System.Text.Encoding.UTF8, "application/json") };
+                TokenRequests++;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = Json("""{"access_token":"admin-token","expires_in":300}""") };
             }
 
             AdminCalls.Add(request.Headers.Authorization?.ToString());
             Bodies[$"{request.Method} {path}"] = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+            Order.Add($"{request.Method} {path}");
             return (request.Method.Method, path) switch
             {
+                ("GET", var p) when p.EndsWith("/credentials", StringComparison.Ordinal) => new HttpResponseMessage(HttpStatusCode.OK) { Content = Json(Credentials) },
+                ("GET", var p) when p.EndsWith("/role-mappings", StringComparison.Ordinal) => new HttpResponseMessage(HttpStatusCode.OK) { Content = Json(Mappings) },
+                ("PUT", "/admin/realms/medaigency/users/gone") => new HttpResponseMessage(UserStatus),
                 ("POST", "/admin/realms/medaigency/users") => new HttpResponseMessage(CreateStatus)
                 {
                     Headers = { Location = new Uri("http://keycloak:8080/admin/realms/medaigency/users/new-id") },
                 },
-                ("GET", _) => new HttpResponseMessage(RoleStatus) { Content = new StringContent("""{"id":"r1","name":"decision-maker"}""", System.Text.Encoding.UTF8, "application/json") },
+                ("GET", _) => new HttpResponseMessage(RoleStatus) { Content = Json("""{"id":"r1","name":"decision-maker"}""") },
                 _ => new HttpResponseMessage(HttpStatusCode.NoContent),
             };
         }
+
+        private static StringContent Json(string body) => new(body, System.Text.Encoding.UTF8, "application/json");
     }
 }

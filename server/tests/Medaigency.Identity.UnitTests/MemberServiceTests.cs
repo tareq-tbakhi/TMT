@@ -19,10 +19,10 @@ public sealed class MemberServiceTests
 
     public MemberServiceTests()
     {
-        _directory.Items[Ministry] = new(Ministry, "Ministry of Health", "Ministry", "Approved", [], [], true, 10);
-        _directory.Items[Directorate] = new(Directorate, "Nablus Health Directorate", "Agency", "Approved", [Ministry], ["MedicalEmergency"], true, 10);
-        _directory.Items[OtherAgency] = new(OtherAgency, "Civil Defence", "Agency", "Approved", [], ["FireAndRescue"], true, 10);
-        _directory.Items[PendingNgo] = new(PendingNgo, "New NGO", "Ngo", "Pending", [], ["Shelter"], false, 10);
+        _directory.Items[Ministry] = new(Ministry, "Ministry of Health", "Ministry", "Approved", [], [], true, 10, [], [], 0);
+        _directory.Items[Directorate] = new(Directorate, "Nablus Health Directorate", "Agency", "Approved", [Ministry], ["MedicalEmergency"], true, 10, [], [], 0);
+        _directory.Items[OtherAgency] = new(OtherAgency, "Civil Defence", "Agency", "Approved", [], ["FireAndRescue"], true, 10, [], [], 0);
+        _directory.Items[PendingNgo] = new(PendingNgo, "New NGO", "Ngo", "Pending", [], ["Shelter"], false, 10, [], [], 0);
         _profiles.Add(UserProfile.Create("org-admin-1", Ministry, "admin@moh.ps", "Org", "Admin", new MemberDetails(RoleTemplates.OrgAdmin, null, null, null, null), "system", DateTimeOffset.UnixEpoch));
     }
 
@@ -293,6 +293,79 @@ public sealed class MemberServiceTests
         Assert.Equal(["kc-1"], _keycloak.Resets);
         Assert.Equal(Error.ConflictCode, self.Error?.Code);
         Assert.Equal(Error.ConflictCode, byPeer.Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_role_given_in_keycloak_alone_keeps_the_account_out_of_an_org_admins_reach()
+    {
+        var added = await Service(SystemAdmin).AddAsync(new(Directorate, "cc@moh.ps", "Sami", "Odeh", "crisis-coordinator"), Ct);
+        _keycloak.KeycloakRoles["kc-1"] = new AccountRoles(["crisis-coordinator", "system-admin"], false);
+        var id = added.Value!.Member.Id;
+
+        Assert.Equal(Error.ConflictCode, (await Service(OrgAdmin).ResetSignInAsync(id, Ct)).Error?.Code);
+        Assert.Equal(Error.ConflictCode, (await Service(OrgAdmin).SetDisabledAsync(id, disabled: true, Ct)).Error?.Code);
+        _keycloak.KeycloakRoles["kc-1"] = new AccountRoles(["crisis-coordinator"], HasClientRoles: true);
+        Assert.Equal(Error.ConflictCode, (await Service(OrgAdmin).UpdateAsync(id, new("response-crew", null, null, null, null), Ct)).Error?.Code);
+        Assert.Empty(_keycloak.Resets);
+        Assert.Empty(_keycloak.RoleChanges);
+
+        // The system admin is the one who sorts such accounts out.
+        Assert.True((await Service(SystemAdmin).ResetSignInAsync(id, Ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_role_change_that_fails_part_way_is_swapped_back_in_keycloak()
+    {
+        var first = await Service(SystemAdmin).AddAsync(new(Directorate, "cc@moh.ps", "Sami", "Odeh", "crisis-coordinator"), Ct);
+        var second = await Service(SystemAdmin).AddAsync(new(Directorate, "cc2@moh.ps", "Rana", "Odeh", "crisis-coordinator"), Ct);
+
+        _keycloak.FailRoleChange = true;
+        await Assert.ThrowsAsync<HttpRequestException>(() => Service(OrgAdmin).UpdateAsync(first.Value!.Member.Id, new("response-crew", null, null, null, null), Ct));
+        _profiles.FailSave = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(OrgAdmin).UpdateAsync(second.Value!.Member.Id, new("response-crew", null, null, null, null), Ct));
+
+        Assert.Equal(
+            [("kc-1", "crisis-coordinator", "response-crew"), ("kc-1", "response-crew", "crisis-coordinator"),
+             ("kc-2", "crisis-coordinator", "response-crew"), ("kc-2", "response-crew", "crisis-coordinator")],
+            _keycloak.RoleChanges);
+    }
+
+    [Fact]
+    public async Task Disabling_a_leader_or_moving_them_out_leaves_the_team_without_one()
+    {
+        var added = await Service(SystemAdmin).AddAsync(new(Directorate, "cc@moh.ps", "Sami", "Odeh", "crisis-coordinator"), Ct);
+        var member = _profiles.Items.Single(p => p.Email == "cc@moh.ps");
+        var scope = new OrganizationScope(["nablus"], ["ambulance-crew"]);
+        var first = FieldTeam.Create(Directorate, new("Ambulance 1", "ambulance-crew", "nablus", member.Id, TeamStatus.Available), scope, "x", Now).Value!;
+        var second = FieldTeam.Create(Directorate, new("Ambulance 2", "ambulance-crew", "nablus", null, TeamStatus.Available), scope, "x", Now).Value!;
+        _teams.Add(first);
+        _teams.Add(second);
+        member.JoinTeam(first.Id, "x", Now);
+
+        Assert.True((await Service(OrgAdmin).UpdateAsync(added.Value!.Member.Id, new("crisis-coordinator", second.Id, null, null, null), Ct)).IsSuccess);
+        Assert.Null(first.LeaderId);
+
+        second.Update(new("Ambulance 2", "ambulance-crew", "nablus", member.Id, TeamStatus.Deployed), scope, "x", Now);
+        Assert.True((await Service(OrgAdmin).SetDisabledAsync(member.Id, disabled: true, Ct)).IsSuccess);
+        Assert.Null(second.LeaderId);
+        Assert.Equal(TeamStatus.Deployed, second.Status);
+    }
+
+    [Fact]
+    public async Task End_dates_follow_the_limit_bzu_set_and_an_expired_member_can_still_be_edited()
+    {
+        _directory.Items[PendingNgo] = _directory.Items[PendingNgo] with { Status = "Approved", ChainApproved = true, PartnerAccountDays = 90 };
+        var tooLate = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v1@ngo.ps", "A", "B", RoleTemplates.Volunteer, AccessUntil: Today.AddDays(91)), Ct);
+        var good = await Service(SystemAdmin).AddAsync(new(PendingNgo, "v2@ngo.ps", "A", "B", RoleTemplates.Volunteer, AccessUntil: Today.AddDays(90)), Ct);
+
+        Assert.Equal(Error.ValidationCode, tooLate.Error?.Code);
+        Assert.True(good.IsSuccess);
+
+        // Past its end date and disabled: taking the volunteer out of a team keeps the old date as it was.
+        var member = _profiles.Items.Single(p => p.Email == "v2@ngo.ps");
+        Assert.True(member.UpdateDetails(new(RoleTemplates.Volunteer, null, null, "0599000000", member.AccessUntil), "sys-1", Now.AddDays(100), 90).IsSuccess);
+        member.Expire(Now.AddDays(100));
+        Assert.Equal(Error.ConflictCode, (await Service(SystemAdmin).ResetSignInAsync(member.Id, Ct)).Error?.Code);
     }
 
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;

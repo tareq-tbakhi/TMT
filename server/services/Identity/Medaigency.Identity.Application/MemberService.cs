@@ -11,11 +11,6 @@ public sealed record AddMemberCommand(
     public MemberDetails Details => new(Role, TeamId, Skills, Phone, AccessUntil);
 }
 
-public sealed record UpdateMemberCommand(string Role, Guid? TeamId, IReadOnlyCollection<string>? Skills, string? Phone, DateOnly? AccessUntil)
-{
-    public MemberDetails Details => new(Role, TeamId, Skills, Phone, AccessUntil);
-}
-
 public sealed record MemberDto(
     Guid Id, Guid OrganizationId, string Email, string FirstName, string LastName, string Role, bool IsDisabled, DateTimeOffset CreatedAt,
     Guid? TeamId, IReadOnlyList<string> Skills, string? Phone, DateOnly? AccessUntil);
@@ -38,7 +33,7 @@ public interface IMemberService
 
     Task<Result<AddedMemberDto>> AddAsync(AddMemberCommand command, CancellationToken cancellationToken);
 
-    Task<Result<MemberDto>> UpdateAsync(Guid memberId, UpdateMemberCommand command, CancellationToken cancellationToken);
+    Task<Result<MemberDto>> UpdateAsync(Guid memberId, MemberDetails details, CancellationToken cancellationToken);
 
     Task<Result> SetDisabledAsync(Guid memberId, bool disabled, CancellationToken cancellationToken);
 
@@ -54,6 +49,7 @@ internal sealed class MemberService(
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IMemberService
 {
+    private const string SkillKind = "Skill";
     private const string PasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
     public async Task<Result<IReadOnlyList<MemberDto>>> ListAsync(Guid organizationId, CancellationToken cancellationToken)
@@ -68,18 +64,14 @@ internal sealed class MemberService(
     {
         var organization = await access.AuthorizeAsync(organizationId, manage: true, cancellationToken);
         return organization.IsSuccess
-            ? Result<IReadOnlyList<string>>.Success(organization.Value.IsApproved ? Roles(organization.Value) : [])
+            ? Result<IReadOnlyList<string>>.Success(organization.Value.IsApproved ? access.AssignableRoles(organization.Value) : [])
             : Result<IReadOnlyList<string>>.Failure(organization.Error);
     }
 
     public async Task<Result<AddedMemberDto>> AddAsync(AddMemberCommand command, CancellationToken cancellationToken)
     {
+        var now = clock.GetUtcNow();
         var valid = UserProfile.Validate(command.Email, command.FirstName, command.LastName);
-        if (valid.IsSuccess)
-        {
-            valid = UserProfile.ValidateDetails(command.Details, clock.GetUtcNow());
-        }
-
         if (!valid.IsSuccess)
         {
             return Result<AddedMemberDto>.Failure(valid.Error);
@@ -89,6 +81,12 @@ internal sealed class MemberService(
         if (!organization.IsSuccess)
         {
             return Result<AddedMemberDto>.Failure(organization.Error);
+        }
+
+        valid = UserProfile.ValidateDetails(command.Details, now, organization.Value.AccessDays);
+        if (!valid.IsSuccess)
+        {
+            return Result<AddedMemberDto>.Failure(valid.Error);
         }
 
         var checkedDetails = await CheckAsync(organization.Value, command.Details, null, cancellationToken);
@@ -116,7 +114,9 @@ internal sealed class MemberService(
             return Result<AddedMemberDto>.Failure(account.Error);
         }
 
-        var member = UserProfile.Create(account.Value, command.OrganizationId, email, command.FirstName, command.LastName, command.Details, access.Subject, clock.GetUtcNow());
+        // One clock reading for the checks and the record, so a day rolling over during the Keycloak call cannot fail it.
+        var member = UserProfile.Create(account.Value, command.OrganizationId, email, command.FirstName, command.LastName, command.Details, access.Subject, now,
+            organization.Value.AccessDays);
         members.Add(member);
         try
         {
@@ -140,7 +140,7 @@ internal sealed class MemberService(
         return Result<AddedMemberDto>.Success(new AddedMemberDto(ToDto(member), password));
     }
 
-    public async Task<Result<MemberDto>> UpdateAsync(Guid memberId, UpdateMemberCommand command, CancellationToken cancellationToken)
+    public async Task<Result<MemberDto>> UpdateAsync(Guid memberId, MemberDetails details, CancellationToken cancellationToken)
     {
         var (member, organization) = await ReachAsync(memberId, cancellationToken);
         if (!organization.IsSuccess)
@@ -148,26 +148,58 @@ internal sealed class MemberService(
             return Result<MemberDto>.Failure(organization.Error);
         }
 
-        var checkedDetails = await CheckAsync(organization.Value, command.Details, member, cancellationToken);
+        var checkedDetails = await CheckAsync(organization.Value, details, member, cancellationToken);
         if (checkedDetails is not null)
         {
             return Result<MemberDto>.Failure(checkedDetails);
         }
 
-        var oldRole = member!.Role;
-        var updated = member.UpdateDetails(command.Details, access.Subject, clock.GetUtcNow());
+        var (oldRole, oldTeam, now) = (member!.Role, member.TeamId, clock.GetUtcNow());
+        var updated = member.UpdateDetails(details, access.Subject, now, organization.Value.AccessDays);
         if (!updated.IsSuccess)
         {
             return Result<MemberDto>.Failure(updated.Error);
         }
 
-        if (oldRole != member.Role)
+        if (oldTeam != member.TeamId)
         {
-            // Keycloak first: if it fails, nothing is saved and the member keeps the old role everywhere.
-            await identityProvider.ChangeRoleAsync(member.Subject, oldRole, member.Role, cancellationToken);
+            // A leader who moves out of their team no longer leads it.
+            foreach (var team in await teams.ListLedByAsync(member.Id, cancellationToken))
+            {
+                if (team.Id != member.TeamId)
+                {
+                    team.ClearLeader(access.Subject, now);
+                }
+            }
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (oldRole == member.Role)
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<MemberDto>.Success(ToDto(member));
+        }
+
+        // Keycloak first, so a failure there saves nothing. If Keycloak or the save then fails, the role is swapped back
+        // in Keycloak, so the token and our record never disagree (a volunteer with no end date, say).
+        try
+        {
+            await identityProvider.ChangeRoleAsync(member.Subject, oldRole, member.Role, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception changeError)
+        {
+            try
+            {
+                await identityProvider.ChangeRoleAsync(member.Subject, member.Role, oldRole, CancellationToken.None);
+            }
+            catch (Exception revertError)
+            {
+                throw new AggregateException("The role change failed and could not be undone in Keycloak.", changeError, revertError);
+            }
+
+            throw;
+        }
+
         return Result<MemberDto>.Success(ToDto(member));
     }
 
@@ -179,10 +211,20 @@ internal sealed class MemberService(
             return Result.Failure(organization.Error);
         }
 
-        var changed = member!.SetDisabled(disabled, access.Subject, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var changed = member!.SetDisabled(disabled, access.Subject, now);
         if (!changed.IsSuccess)
         {
             return changed;
+        }
+
+        if (disabled)
+        {
+            // A team never shows a leader who can no longer sign in.
+            foreach (var team in await teams.ListLedByAsync(member.Id, cancellationToken))
+            {
+                team.ClearLeader(access.Subject, now);
+            }
         }
 
         await identityProvider.SetEnabledAsync(member.Subject, !disabled, cancellationToken);
@@ -210,7 +252,11 @@ internal sealed class MemberService(
         return Result<SignInResetDto>.Success(new SignInResetDto(password));
     }
 
-    /// <summary>The member, if the caller may change them: their organisation is within reach and their role is one the caller could give.</summary>
+    /// <summary>
+    /// The member, if the caller may change them: their organisation is within reach, and every role they hold, in our
+    /// record and in Keycloak, is one the caller could give. A role given in Keycloak alone (system-admin, say) would
+    /// otherwise let an organisation admin reset that account's sign-in and take it over.
+    /// </summary>
     private async Task<(UserProfile? Member, Result<OrganizationInfo> Organization)> ReachAsync(Guid memberId, CancellationToken cancellationToken)
     {
         if (await members.GetForUpdateAsync(memberId, cancellationToken) is not { } member)
@@ -219,12 +265,19 @@ internal sealed class MemberService(
         }
 
         var organization = await access.AuthorizeAsync(member.OrganizationId, manage: true, cancellationToken);
-        if (organization.IsSuccess && !access.MayChange(organization.Value, member.Role))
+        if (!organization.IsSuccess || access.IsPlatformAdmin)
         {
-            return (member, Result<OrganizationInfo>.Failure(Error.Conflict("Only the system admin can change this account.")));
+            return (member, organization);
         }
 
-        return (member, organization);
+        var denied = Result<OrganizationInfo>.Failure(Error.Conflict("Only the system admin can change this account."));
+        if (!access.MayChange(organization.Value, [member.Role]))
+        {
+            return (member, denied);
+        }
+
+        var held = await identityProvider.GetRolesAsync(member.Subject, cancellationToken);
+        return held is null || held.HasClientRoles || !access.MayChange(organization.Value, held.Realm) ? (member, denied) : (member, organization);
     }
 
     /// <summary>
@@ -238,7 +291,7 @@ internal sealed class MemberService(
             return Error.Conflict("Users can be added or changed only in an approved organisation.");
         }
 
-        if (details.Role != existing?.Role && !Roles(organization).Contains(details.Role))
+        if (details.Role != existing?.Role && !access.AssignableRoles(organization).Contains(details.Role))
         {
             return Error.Validation("This role cannot be given in this organisation.");
         }
@@ -255,18 +308,15 @@ internal sealed class MemberService(
             return null;
         }
 
-        var active = await organizations.ActiveLookupCodesAsync("Skill", cancellationToken);
+        var active = await organizations.ActiveLookupCodesAsync(SkillKind, cancellationToken);
         return active is null ? Error.Conflict("The list of skills cannot be checked right now; try again.")
             : added.Any(skill => !active.Contains(skill)) ? Error.Validation("A skill is not an active skill.")
             : null;
     }
 
-    private IReadOnlyList<string> Roles(OrganizationInfo organization) =>
-        RoleTemplates.Assignable(organization.Type, organization.Capabilities, access.IsPlatformAdmin);
-
     private static string NewPassword() => RandomNumberGenerator.GetString(PasswordAlphabet, 16);
 
-    internal static MemberDto ToDto(UserProfile member) =>
+    private static MemberDto ToDto(UserProfile member) =>
         new(member.Id, member.OrganizationId, member.Email, member.FirstName, member.LastName, member.Role, member.IsDisabled, member.CreatedAt,
             member.TeamId, member.Skills, member.Phone, member.AccessUntil);
 }

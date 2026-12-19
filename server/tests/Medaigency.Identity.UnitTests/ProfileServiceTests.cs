@@ -26,7 +26,7 @@ public sealed class ProfileServiceTests
         var profiles = new FakeProfiles();
         profiles.Add(UserProfile.Create("user-1", organizationId, "a@b.ps", "A", "B", new MemberDetails("crisis-coordinator", null, null, null, null), "admin", DateTimeOffset.UnixEpoch));
         var directory = new FakeDirectory();
-        directory.Items[organizationId] = new OrganizationInfo(organizationId, "Civil Defence", "Agency", "Approved", [], [], true, 25);
+        directory.Items[organizationId] = new OrganizationInfo(organizationId, "Civil Defence", "Agency", "Approved", [], [], true, 25, [], [], 0);
 
         var profile = await Create(profiles, directory).GetMyProfileAsync(TestContext.Current.CancellationToken);
 

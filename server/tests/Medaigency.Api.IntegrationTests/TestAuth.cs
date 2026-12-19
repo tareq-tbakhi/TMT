@@ -52,6 +52,12 @@ internal sealed class ServiceHost<TEntry>(Action<IServiceCollection> replace) : 
                 options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
                 options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
             }).AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
+            // No account expiry runs against the unused database.
+            foreach (var job in services.Where(d => d.ImplementationType?.Name == "AccountExpiryJob").ToList())
+            {
+                services.Remove(job);
+            }
             replace(services);
         });
     }

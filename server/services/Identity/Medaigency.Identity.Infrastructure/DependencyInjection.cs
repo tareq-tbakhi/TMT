@@ -32,6 +32,7 @@ public static class DependencyInjection
             throw new InvalidOperationException($"{KeycloakAdminOptions.Section}:BaseUrl must use https: the client secret and admin tokens go over it.");
         }
 
+        services.AddSingleton<KeycloakTokenCache>();
         services.AddHttpClient<IIdentityProvider, KeycloakIdentityProvider>(client =>
         {
             client.BaseAddress = new Uri(baseUrl.AbsoluteUri.TrimEnd('/') + "/");

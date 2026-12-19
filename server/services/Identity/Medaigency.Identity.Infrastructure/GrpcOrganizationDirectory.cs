@@ -15,7 +15,7 @@ internal sealed class GrpcOrganizationDirectory(OrganizationDirectory.Organizati
                 deadline: DateTime.UtcNow.AddSeconds(2),
                 cancellationToken: cancellationToken);
             return new OrganizationInfo(Guid.Parse(reply.Id), reply.Name, reply.Type, reply.Status, [.. reply.AncestorIds.Select(Guid.Parse)], [.. reply.Capabilities],
-                reply.ChainApproved, reply.MaxUsers, [.. reply.Coverage], [.. reply.FieldTeamTypes]);
+                reply.ChainApproved, reply.MaxUsers, [.. reply.Coverage], [.. reply.FieldTeamTypes], reply.PartnerAccountDays);
         }
         catch (RpcException exception) when (exception.StatusCode is StatusCode.NotFound or StatusCode.DeadlineExceeded or StatusCode.Unavailable)
         {

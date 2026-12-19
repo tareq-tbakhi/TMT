@@ -8,6 +8,12 @@ namespace Medaigency.Identity.Application;
 /// </summary>
 public sealed record NewAccount(string Email, string FirstName, string LastName, string Role, string TemporaryPassword, Guid OrganizationId);
 
+/// <summary>
+/// The roles given to an account directly in the identity provider: realm roles other than the realm's default set, and
+/// whether any client role was given (such as realm-management, which only platform staff hold).
+/// </summary>
+public sealed record AccountRoles(IReadOnlyList<string> Realm, bool HasClientRoles);
+
 /// <summary>Port to Keycloak's admin API, implemented in Infrastructure.</summary>
 public interface IIdentityProvider
 {
@@ -17,10 +23,20 @@ public interface IIdentityProvider
     /// <summary>Best effort: removes an account whose membership could not be saved.</summary>
     Task DeleteAccountAsync(string subject, CancellationToken cancellationToken);
 
-    /// <summary>Enables or disables the account; disabling also ends its sessions.</summary>
+    /// <summary>
+    /// The account's roles as Keycloak holds them: a role given in Keycloak alone (system-admin, say) never shows in our
+    /// records. Null when the account no longer exists.
+    /// </summary>
+    Task<AccountRoles?> GetRolesAsync(string subject, CancellationToken cancellationToken);
+
+    /// <summary>Enables or disables the account; disabling also ends its sessions. Disabling an account Keycloak no longer has succeeds.</summary>
     Task SetEnabledAsync(string subject, bool enabled, CancellationToken cancellationToken);
 
-    /// <summary>Replaces one realm role with another and ends the sessions, so the new role applies from the next sign-in.</summary>
+    /// <summary>
+    /// Replaces one realm role with another and ends the sessions, so the new role applies from the next sign-in. The
+    /// old role goes first: a failure part-way leaves less access, never both roles. Calling it again with the roles
+    /// swapped undoes it.
+    /// </summary>
     Task ChangeRoleAsync(string subject, string oldRole, string newRole, CancellationToken cancellationToken);
 
     /// <summary>

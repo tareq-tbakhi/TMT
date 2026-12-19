@@ -44,6 +44,8 @@ message OrganizationReply {
   repeated string coverage = 10;
   // Team type codes it declared for its field work: the types its field teams may have.
   repeated string field_team_types = 11;
+  // Longest an end-dated account (volunteer, partner) may run, in days; 0 when BZU set no limit of its own.
+  int32 partner_account_days = 12;
 }
 
 message ListApprovedRequest {

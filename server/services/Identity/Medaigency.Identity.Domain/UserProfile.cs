@@ -13,7 +13,10 @@ public sealed class UserProfile : Entity
     public const int MaxPhoneLength = 32;
     public const int MaxSkills = 10;
 
-    /// <summary>End-dated accounts (volunteers, partners) run for at most a year before someone renews them.</summary>
+    /// <summary>
+    /// End-dated accounts (volunteers, partners) run for at most a year before someone renews them, or for the shorter
+    /// period BZU set for the organisation. Days are UTC days: an account ends around 02:00-03:00 Palestine time.
+    /// </summary>
     public const int MaxAccessDays = 366;
 
     /// <summary>Who disables an account whose end date has passed.</summary>
@@ -76,9 +79,12 @@ public sealed class UserProfile : Entity
     }
 
     /// <summary>Checks the details a new member starts with (role, team, skills, phone, end date) before the account is made.</summary>
-    public static Result ValidateDetails(MemberDetails details, DateTimeOffset now) => new UserProfile().ApplyDetails(details, now);
+    public static Result ValidateDetails(MemberDetails details, DateTimeOffset now, int maxAccessDays = MaxAccessDays) =>
+        new UserProfile().ApplyDetails(details, now, maxAccessDays);
 
-    public static UserProfile Create(string subject, Guid organizationId, string email, string firstName, string lastName, MemberDetails details, string createdBy, DateTimeOffset now)
+    public static UserProfile Create(
+        string subject, Guid organizationId, string email, string firstName, string lastName, MemberDetails details, string createdBy, DateTimeOffset now,
+        int maxAccessDays = MaxAccessDays)
     {
         var member = new UserProfile
         {
@@ -90,7 +96,7 @@ public sealed class UserProfile : Entity
             CreatedBy = createdBy,
             CreatedAt = now,
         };
-        var applied = member.ApplyDetails(details, now);
+        var applied = member.ApplyDetails(details, now, maxAccessDays);
         return applied.IsSuccess ? member : throw new ArgumentException(applied.Error.Message, nameof(details));
     }
 
@@ -121,14 +127,14 @@ public sealed class UserProfile : Entity
     /// Role, team, skills, phone and end date, set by an admin. Nobody changes their own account here, so an admin can
     /// neither raise nor lock out themselves. Team and skills are checked against the organisation by the caller.
     /// </summary>
-    public Result UpdateDetails(MemberDetails details, string actor, DateTimeOffset now)
+    public Result UpdateDetails(MemberDetails details, string actor, DateTimeOffset now, int maxAccessDays = MaxAccessDays)
     {
         if (actor == Subject)
         {
             return Result.Failure(Error.Conflict("You cannot change your own account."));
         }
 
-        var applied = ApplyDetails(details, now);
+        var applied = ApplyDetails(details, now, maxAccessDays);
         if (applied.IsSuccess)
         {
             ChangedBy = actor;
@@ -138,7 +144,7 @@ public sealed class UserProfile : Entity
         return applied;
     }
 
-    private Result ApplyDetails(MemberDetails details, DateTimeOffset now)
+    private Result ApplyDetails(MemberDetails details, DateTimeOffset now, int maxAccessDays)
     {
         var phone = details.Phone?.Trim();
         if (phone is { Length: > 0 } && (phone.Length > MaxPhoneLength || phone.Count(char.IsAsciiDigit) < 6
@@ -153,10 +159,11 @@ public sealed class UserProfile : Entity
             return Result.Failure(Error.Validation($"Up to {MaxSkills} skills."));
         }
 
+        // An unchanged end date is kept as it is, so an expired member can still be taken out of a team.
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        if (details.AccessUntil is { } until && (until < today || until > today.AddDays(MaxAccessDays)))
+        if (details.AccessUntil is { } until && until != AccessUntil && (until < today || until > today.AddDays(maxAccessDays)))
         {
-            return Result.Failure(Error.Validation($"The end date must be between today and {MaxAccessDays} days from now."));
+            return Result.Failure(Error.Validation($"The end date must be between today and {maxAccessDays} days from now."));
         }
 
         if (details.AccessUntil is null && details.Role == RoleTemplates.Volunteer)
@@ -190,10 +197,26 @@ public sealed class UserProfile : Entity
             return Result.Failure(Error.Conflict("You cannot reset your own sign-in here."));
         }
 
+        if (IsDisabled)
+        {
+            return Result.Failure(Error.Conflict("Enable the account before resetting its sign-in."));
+        }
+
         ChangedBy = actor;
         ChangedAt = now;
         return Result.Success();
     }
+
+    /// <summary>A member without a team who is made a team's leader joins that team.</summary>
+    public void JoinTeam(Guid teamId, string actor, DateTimeOffset now)
+    {
+        TeamId = teamId;
+        ChangedBy = actor;
+        ChangedAt = now;
+    }
+
+    /// <summary>A disabled member left in a team being removed is taken out of it.</summary>
+    public void LeaveTeam() => TeamId = null;
 
     private static bool IsName(string? value) =>
         value?.Trim() is { Length: > 0 and <= MaxNameLength } clean && !clean.Any(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format);

@@ -24,15 +24,18 @@ internal sealed class UserProfileRepository(IdentityServiceDbContext db) : IUser
     public Task<int> CountByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken) =>
         db.UserProfiles.CountAsync(p => p.OrganizationId == organizationId, cancellationToken);
 
-    public async Task<IReadOnlyList<UserProfile>> ListExpiredAsync(DateOnly today, int limit, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<UserProfile>> ListExpiredAsync(DateOnly today, Guid afterId, int limit, CancellationToken cancellationToken) =>
         await db.UserProfiles
-            .Where(p => p.AccessUntil != null && p.AccessUntil < today && !p.IsDisabled)
-            .OrderBy(p => p.AccessUntil)
+            .Where(p => p.AccessUntil != null && p.AccessUntil < today && !p.IsDisabled && p.Id > afterId)
+            .OrderBy(p => p.Id)
             .Take(limit)
             .ToListAsync(cancellationToken);
 
-    public Task<bool> AnyInTeamAsync(Guid teamId, CancellationToken cancellationToken) =>
-        db.UserProfiles.AnyAsync(p => p.TeamId == teamId, cancellationToken);
+    public Task<int> CountActiveInTeamAsync(Guid teamId, CancellationToken cancellationToken) =>
+        db.UserProfiles.CountAsync(p => p.TeamId == teamId && !p.IsDisabled, cancellationToken);
+
+    public async Task<IReadOnlyList<UserProfile>> ListInTeamAsync(Guid teamId, CancellationToken cancellationToken) =>
+        await db.UserProfiles.Where(p => p.TeamId == teamId).ToListAsync(cancellationToken);
 
     public void Add(UserProfile entity) => db.UserProfiles.Add(entity);
 }
@@ -46,9 +49,12 @@ internal sealed class FieldTeamRepository(IdentityServiceDbContext db) : IFieldT
         [.. (await db.FieldTeams.AsNoTracking()
                 .Where(t => t.OrganizationId == organizationId)
                 .OrderBy(t => t.Name)
-                .Select(t => new { Team = t, Members = db.UserProfiles.Count(p => p.TeamId == t.Id) })
+                .Select(t => new { Team = t, Members = db.UserProfiles.Count(p => p.TeamId == t.Id && !p.IsDisabled) })
                 .ToListAsync(cancellationToken))
             .Select(row => (row.Team, row.Members))];
+
+    public async Task<IReadOnlyList<FieldTeam>> ListLedByAsync(Guid memberId, CancellationToken cancellationToken) =>
+        await db.FieldTeams.Where(t => t.LeaderId == memberId).ToListAsync(cancellationToken);
 
     public void Add(FieldTeam entity) => db.FieldTeams.Add(entity);
 
