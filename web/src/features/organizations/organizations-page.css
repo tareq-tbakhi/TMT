@@ -1,0 +1,14 @@
+.organizations-page .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
+.organizations-page .tree li { content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.organizations-page .tree { list-style: none; margin: 0; padding-inline-start: var(--space-4); border-inline-start: 1px solid var(--t-border); }
+.organizations-page .tree.root { padding-inline-start: 0; border: 0; }
+.organizations-page .node {
+  display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 44px;
+  padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--t-radius-md);
+  background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.organizations-page .node:hover, .organizations-page .node.active { background: var(--t-surface-2); }
+.organizations-page .node .badge { margin-inline-start: auto; }
+.organizations-page .name-ar { margin: -0.4rem 0 0.4rem; color: var(--t-ink-muted); }
+.organizations-page .brief { margin: 0 0 var(--space-3); font-weight: 600; }
+@media (max-width: 900px) { .organizations-page .split { grid-template-columns: 1fr; } }

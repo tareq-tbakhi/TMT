@@ -1,0 +1,2 @@
+.map-view { display: block; min-block-size: 320px; }
+.map-view .map { block-size: 100%; min-block-size: 320px; border-radius: var(--t-radius-md); border: 1px solid var(--t-border); }

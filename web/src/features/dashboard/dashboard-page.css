@@ -1,0 +1,29 @@
+.dashboard-page .cop { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: var(--space-4); align-items: start; }
+.dashboard-page .map-card { padding: var(--space-2); }
+.dashboard-page .situation-map { block-size: calc(100vh - 230px); min-block-size: 420px; }
+.dashboard-page .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; font-size: 12px; }
+.dashboard-page .legend-item { display: inline-flex; align-items: center; gap: var(--space-1); }
+.dashboard-page .side { max-block-size: calc(100vh - 160px); overflow: auto; }
+.dashboard-page .dot { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 50%; flex: none; }
+.dashboard-page .dot.org { background: var(--t-sev-undetermined); }
+.dashboard-page .dot.Critical { background: var(--t-sev-critical); }
+.dashboard-page .dot.High { background: var(--t-sev-high); }
+.dashboard-page .dot.Medium { background: var(--t-sev-medium); }
+.dashboard-page .dot.Low { background: var(--t-sev-low); }
+.dashboard-page .incident-row {
+  display: flex; align-items: center; gap: var(--space-2); inline-size: 100%; min-block-size: 44px;
+  padding: var(--space-2); border: 0; border-block-end: 1px solid var(--t-border);
+  background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.dashboard-page .incident-row:hover { background: var(--t-surface-2); }
+.dashboard-page .incident-row .badge { margin-inline-start: auto; }
+.dashboard-page .route { margin-block-end: var(--space-4); }
+.dashboard-page .candidate { border: 1px solid var(--t-border); border-radius: var(--t-radius-md); padding: var(--space-3); margin-block: var(--space-2); background: var(--t-surface); }
+.dashboard-page .candidate.requested { border-color: var(--t-success); background: var(--t-success-soft); }
+.dashboard-page .candidate p { margin: var(--space-1) 0; }
+.dashboard-page .row { display: flex; justify-content: space-between; gap: var(--space-2); }
+.dashboard-page .score { font-variant-numeric: tabular-nums; color: var(--t-ink-muted); }
+.dashboard-page .reasons { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.dashboard-page .chip-text { font-size: 0.78rem; font-weight: 600; padding: 1px var(--space-2); border-radius: 999px; background: var(--t-surface-2); color: var(--t-ink-muted); }
+.dashboard-page .json pre { max-block-size: 320px; overflow: auto; font-size: 12px; background: var(--t-surface-2); padding: var(--space-3); border-radius: var(--t-radius-md); }
+@media (max-width: 1000px) { .dashboard-page .cop { grid-template-columns: 1fr; } .dashboard-page .situation-map { block-size: 420px; } }
